@@ -14,15 +14,10 @@ const props = withDefaults(
      * 照搬桌面行程会变成「同一屏要划七八次」。
      */
     narrowLength?: number
-    /**
-     * 是否把内容裁切在基准画布内。
-     * true 时元素可以「只有一部分在页面里」，且在任何窗口比例下裁切位置一致。
-     */
-    clip?: boolean
     /** 调试用：在角落显示当前进度 */
     debug?: boolean
   }>(),
-  { length: 260, narrowLength: undefined, clip: true, debug: false },
+  { length: 260, narrowLength: undefined, debug: false },
 )
 
 const root = ref<HTMLElement | null>(null)
@@ -37,8 +32,15 @@ const length = computed(() =>
 /**
  * 基准画布。
  *
- * 宽版是固定的 100rem × 56.25rem（1600×900 的 16:9），根字号让它正好铺满视口，
- * 所以构图在任何窗口尺寸下完全一致。
+ * 宽版是固定的 100rem × 56.25rem（1600×900 的 16:9），根字号让它正好铺满视口的
+ * **较紧的那一轴**，所以构图在任何窗口尺寸下完全一致。
+ *
+ * 窗口比例不是 16:9 时，另一轴上画布比视口小一截（16:9 更宽的屏两侧有余量，
+ * 更高的屏上下有余量）。**这段余量不裁切**：画布本身不加 `overflow-hidden`，
+ * 裁切交给外面那层视口大小的 sticky 容器。于是刻意出画的元素一直画到屏幕边缘为止，
+ * 而不是在画布边上被切一刀、再留一条只有背景的空带。
+ * 代价是「出画多少」会随窗口比例变，换来的是任何比例下都没有那条空带 ——
+ * 比例固定时构图仍然完全一致，那才是要保的东西。
  *
  * 窄版不能用固定 rem 尺寸：手机的宽高比从 1:1.6 到 1:2.2 都有，钉死一个比例
  * 就总有一边留白或被裁。所以画布直接取视口本身（100vw × 100vh），
@@ -58,13 +60,10 @@ const canvas = computed(() =>
        不能靠 closest('section')：复刻件自己也可能是 <section>
        （HueSlider 就照抄了启动器的标签），那样会找到复刻件本身。 -->
   <section ref="root" data-stage class="relative w-full" :style="{ height: `${length}vh` }">
-    <!-- sticky 舞台：内容被钉在视口里，不随页面上移 -->
+    <!-- sticky 舞台：内容被钉在视口里，不随页面上移。
+         **裁切在这一层**（视口大小），不在里面那块画布上 —— 见 canvas 的注释。 -->
     <div class="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden">
-      <div
-        class="perspective relative"
-        :class="props.clip ? 'overflow-hidden' : ''"
-        :style="canvas"
-      >
+      <div class="perspective relative" :style="canvas">
         <slot :p="progress" />
       </div>
 
