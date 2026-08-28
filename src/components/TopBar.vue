@@ -219,4 +219,48 @@ const downloadTitle = computed(() =>
   font-variant-numeric: tabular-nums;
   opacity: 0.65;
 }
+
+/* ── 窄版 ──────────────────────────────────────────────────────────────
+   这条查询与 src/lib/viewport.ts 的 NARROW_QUERY 一致。
+   竖屏一行放不下三个带文字的入口，所以 Bilibili / GitHub 只留图标
+   （title 属性仍然说明它们是什么），下载按钮保留文字 —— 它是这一栏的目的。 */
+@media (max-width: 900px) and (orientation: portrait) {
+  .topbar {
+    height: 3.25rem;
+  }
+
+  .topbar-inner {
+    padding: 0 1rem;
+    gap: 0.75rem;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .link span {
+    display: none;
+  }
+
+  .link {
+    padding: 0.4375rem 0.5rem;
+  }
+
+  .version {
+    display: none;
+  }
+}
+
+/* 触屏没有 hover 态：不加这层保护，手机上点一下就会「卡」在 hover 样式里，
+   直到点别处才恢复。 */
+@media (hover: none) {
+  .link:hover {
+    color: var(--color-text-tertiary);
+    background: none;
+  }
+
+  .download:hover {
+    filter: none;
+  }
+}
 </style>

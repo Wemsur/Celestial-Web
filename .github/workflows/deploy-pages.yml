@@ -1,5 +1,9 @@
 name: Deploy to pages.gay
 
+# 已停用自动触发：站点现在托管在 Vercel，由 Vercel 自己监听 push 构建。
+# 这份工作流保留下来只作为备用发布路径，需要时在 Actions 页面手动 Run workflow。
+# 要恢复自动部署，把下面注释掉的 push 触发器放回来即可。
+#
 # 在 GitHub 上构建，把产物推到 git.gay 的 pages 分支。
 # pages.gay 不跑构建，它只把某个分支的根目录当站点根，所以这里推的是 dist/ 的内容。
 #
@@ -10,8 +14,8 @@ name: Deploy to pages.gay
 #   variable PAGES_BRANCH  目标分支；用户站（pages 仓库）填 main，项目站填 pages
 
 on:
-  push:
-    branches: [master, main]
+  # push:
+  #   branches: [master, main]
   workflow_dispatch:
 
 # 产物是 --force 推的，两个 job 同时跑会互相覆盖

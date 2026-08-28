@@ -7,6 +7,7 @@ import modrinthLogo from '@/assets/brand/modrinth.svg'
 import { type BrandIconName } from '@/lib/brand-icons'
 import { computed } from 'vue'
 import { BILIBILI_VIDEO, GITHUB_REPO, MODRINTH_APP, RELEASES_PAGE, useRelease } from '@/lib/release'
+import { narrow } from '@/lib/viewport'
 
 /**
  * 下载
@@ -47,28 +48,63 @@ const CAVEATS: Record<string, string[]> = {
 }
 
 const caveats = computed(() => CAVEATS[info.value.id] ?? CAVEATS.unknown)
+
+/**
+ * 这一屏的排布本来就是居中一列，窄版不用换构图，只需要收字号和间距。
+ * 尺寸集中在这里，模板里就不必到处写三元。
+ */
+const sz = computed(() =>
+  narrow.value
+    ? {
+        logo: '3.25rem',
+        title: 'mt-5 text-[2.125rem]',
+        lead: 'mt-3.5 max-w-[30rem] text-[0.9375rem]',
+        cta: 'mt-7 gap-2.5 px-6 py-3.5',
+        ctaMain: 'text-[1.0625rem]',
+        alt: 'mt-4 gap-3.5',
+        upstream: 'mt-6 gap-2 px-5 py-2.5 text-[0.875rem]',
+        caveats: 'mt-6 max-w-[30rem]',
+        footer: 'mt-6 gap-3.5',
+      }
+    : {
+        logo: '4.5rem',
+        title: 'mt-7 text-[3.25rem]',
+        lead: 'mt-4 max-w-[38rem] text-[1.0625rem]',
+        cta: 'mt-10 gap-3 px-8 py-4',
+        ctaMain: 'text-[1.125rem]',
+        alt: 'mt-5 gap-4',
+        upstream: 'mt-7 gap-2.5 px-6 py-3 text-[0.9375rem]',
+        caveats: 'mt-9 max-w-[46rem]',
+        footer: 'mt-9 gap-4',
+      },
+)
 </script>
 
 <template>
   <Stage :length="360" v-slot="{ p }">
-    <div class="absolute inset-0 flex flex-col items-center justify-center">
+    <div
+      class="absolute inset-0 flex flex-col items-center justify-center"
+      style="padding-left: 1.25rem; padding-right: 1.25rem"
+    >
       <Reveal :p="p" :in-end="0.24" no-exit :distance="2">
         <div class="flex flex-col items-center">
-          <img :src="logo" alt="" style="width: 4.5rem; height: 4.5rem" draggable="false" />
+          <img :src="logo" alt="" :style="{ width: sz.logo, height: sz.logo }" draggable="false" />
 
           <h2
-            class="m-0 mt-7 text-center font-semibold text-contrast"
-            style="font-size: 3.25rem; line-height: 1.1; letter-spacing: -0.02em"
+            class="m-0 text-center font-semibold text-contrast"
+            :class="sz.title"
+            style="line-height: 1.1; letter-spacing: -0.02em"
           >
             下载 Celestial Launcher
           </h2>
-          <p class="m-0 mt-4 max-w-[38rem] text-center text-[1.0625rem] leading-[1.7] text-primary">
+          <p class="m-0 text-center leading-[1.7] text-primary" :class="sz.lead">
             免费、开源，基于 Modrinth App。安装包发布在 git.gay，与启动器内的自动更新同源。
           </p>
 
           <!-- 主按钮：只给当前系统 -->
           <a
-            class="mt-10 flex items-center gap-3 rounded-xl px-8 py-4 no-underline"
+            class="flex items-center rounded-xl no-underline"
+            :class="sz.cta"
             :href="primary?.url ?? RELEASES_PAGE"
             target="_blank"
             rel="noreferrer noopener"
@@ -76,7 +112,7 @@ const caveats = computed(() => CAVEATS[info.value.id] ?? CAVEATS.unknown)
           >
             <BrandIcon :name="osIcon" style="font-size: 1.5rem" />
             <span class="flex flex-col items-start leading-tight">
-              <span class="text-[1.125rem] font-semibold">
+              <span class="font-semibold" :class="sz.ctaMain">
                 {{ info.id === 'unknown' ? '查看全部安装包' : `下载 ${info.name} 版` }}
               </span>
               <span class="text-[0.8125rem] font-medium opacity-70">
@@ -90,8 +126,18 @@ const caveats = computed(() => CAVEATS[info.value.id] ?? CAVEATS.unknown)
             </span>
           </a>
 
+          <!-- 窄版专属提醒：启动器是桌面程序，手机上下载了也装不了。
+               判据用 narrow 而不是平台 —— detectPlatform() 把无法识别的桌面
+               UA 也归到 unknown，那种情况下这句话是错的。 -->
+          <p
+            v-if="narrow"
+            class="m-0 mt-4 max-w-[26rem] text-center text-[0.8125rem] leading-[1.6] text-secondary"
+          >
+            Celestial Launcher 是电脑上的桌面程序，手机无法安装。可以先把这个页面发到电脑上再下载。
+          </p>
+
           <!-- 次级入口：同平台的其他格式 + 全部平台 -->
-          <div class="mt-5 flex items-center gap-4 text-[0.8125rem]">
+          <div class="flex items-center text-[0.8125rem]" :class="sz.alt">
             <a
               v-for="alt in alternates"
               :key="alt.url"
@@ -115,14 +161,15 @@ const caveats = computed(() => CAVEATS[info.value.id] ?? CAVEATS.unknown)
 
           <!-- 上游：本站只讲差异项，其余特性去 Modrinth App 官网看 -->
           <a
-            class="mt-7 flex items-center gap-2.5 rounded-xl border border-solid border-surface-5 px-6 py-3 text-[0.9375rem] font-medium text-contrast no-underline"
+            class="flex items-center rounded-xl border border-solid border-surface-5 font-medium text-contrast no-underline"
+            :class="sz.upstream"
             :href="MODRINTH_APP"
             target="_blank"
             rel="noreferrer noopener"
             style="background: var(--surface-3)"
           >
             <img :src="modrinthLogo" alt="" style="width: 1.25rem; height: 1.25rem" draggable="false" />
-            <span>在 Modrinth App 官网查看其他特性</span>
+            <span>{{ narrow ? '在 Modrinth App 官网了解更多' : '在 Modrinth App 官网查看其他特性' }}</span>
           </a>
 
           <p v-if="failed" class="m-0 mt-4 text-[0.8125rem] text-secondary">
@@ -130,13 +177,20 @@ const caveats = computed(() => CAVEATS[info.value.id] ?? CAVEATS.unknown)
           </p>
 
           <!-- 安装说明：小字 -->
-          <ul class="m-0 mt-9 flex max-w-[46rem] list-none flex-col gap-1.5 p-0 text-center">
+          <ul
+            class="m-0 flex list-none flex-col gap-1.5 p-0 text-center"
+            :class="sz.caveats"
+          >
             <li v-for="c in caveats" :key="c" class="text-[0.8125rem] leading-[1.6] text-secondary">
               {{ c }}
             </li>
           </ul>
 
-          <p class="m-0 mt-9 flex items-center gap-4 text-[0.8125rem] text-secondary">
+          <!-- 窄版一行放不下三段，允许折行并居中 -->
+          <p
+            class="m-0 flex flex-wrap items-center justify-center text-[0.8125rem] text-secondary"
+            :class="sz.footer"
+          >
             <a
               :href="GITHUB_REPO"
               target="_blank"

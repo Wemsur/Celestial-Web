@@ -120,6 +120,23 @@ html::-webkit-scrollbar {
   height: 0;
 }
 
+/* ==========================================================================
+   窄版（竖屏手机 / 竖屏平板）
+   这条查询必须与 src/lib/viewport.ts 的 NARROW_QUERY 逐字相同：
+   根字号由这里给，构图分支由那边的 narrow 给，对不上就会错位。
+
+   宽版的根字号是「让 100rem 宽的画布正好铺满视口」算出来的，在 390px 宽的
+   手机上会算到 3.9px，被下限 9px 顶住，于是画布 900px 宽、左右各裁掉一大截。
+   窄版换一套算法：字号只跟宽度走（4.15vw），并且钳在可读区间里 ——
+   390px 屏得到 16.2px，320px 得到 13.3px，768px 竖屏平板顶到 18px。
+   这样任意手机上「一屏的 rem 宽度」都稳定在 24rem 上下，构图可以按这个数排。
+   ========================================================================== */
+@media (max-width: 900px) and (orientation: portrait) {
+  html {
+    font-size: clamp(13px, 4.15vw, 18px);
+  }
+}
+
 body {
   margin: 0;
   background-color: var(--surface-1);
@@ -135,6 +152,12 @@ body {
      isolation 只造层叠上下文，不像 position: relative 那样改变
      后代绝对定位的包含块。 */
   isolation: isolate;
+
+  /* 触屏：点击不要那层灰色高亮方块；横向永远不许出现回弹的空白 ——
+     窄版里有几处元素是故意伸出屏幕外的，没有这一条就会多出一段
+     可以横向拖动的空隙。 */
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-x: none;
 }
 
 /* 复刻自启动器的「光感边缘」（variables.scss .light-sense） */

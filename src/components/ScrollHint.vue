@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import BrandIcon from '@/components/BrandIcon.vue'
 import { clamp01, round, smooth } from '@/lib/ease'
 import { observeScrollY } from '@/lib/scroll'
+import { narrow } from '@/lib/viewport'
 
 /**
  * 首屏底部的「向下滚动」提示。
@@ -46,7 +47,7 @@ const opacity = computed(() => {
     :style="{ opacity: String(opacity), visibility: opacity <= 0.01 ? 'hidden' : 'visible' }"
     aria-hidden="true"
   >
-    <span class="label">向下滚动</span>
+    <span class="label">{{ narrow ? '上滑浏览' : '向下滚动' }}</span>
     <span class="arrow"><BrandIcon name="arrow-down" /></span>
   </div>
 </template>
@@ -96,6 +97,14 @@ const opacity = computed(() => {
   .arrow {
     animation: none;
     opacity: 0.8;
+  }
+}
+
+/* 窄版：贴得离下缘近一些，并躲开 iPhone 的 home 指示条。
+   这条查询与 src/lib/viewport.ts 的 NARROW_QUERY 一致。 */
+@media (max-width: 900px) and (orientation: portrait) {
+  .hint {
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 </style>

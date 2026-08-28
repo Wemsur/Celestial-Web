@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { mix, round } from '@/lib/ease'
+import { narrow } from '@/lib/viewport'
 
 /**
  * 轻微的 3D 倾斜容器。
@@ -62,12 +63,25 @@ const props = withDefaults(
 /** X 轴上的 drift 比 Y 轴更小：上下翻一点点就很明显，容易显得晃。 */
 const X_DRIFT_RATIO = 0.35
 
+/**
+ * 窄版的角度衰减。
+ *
+ * 同样的 rotateY 角度，元素越宽越只是「侧了一点」，越窄就越接近把自己折起来：
+ * 一张 68rem 的截图转 9° 只是右缘略微后退，一张 26rem 的转 9° 会让右侧三分之一
+ * 明显压扁、界面小字糊掉。角度统一按这个系数收，各节不必各自再调一遍。
+ */
+const NARROW_DAMP = 0.5
+
 const style = computed(() => {
   const t = props.p === undefined ? 0.5 : props.p
-  const d = mix(-props.drift, props.drift, t)
+  const k = narrow.value ? NARROW_DAMP : 1
+  const d = mix(-props.drift, props.drift, t) * k
 
-  const rx = props.xTo === undefined ? props.x + d * X_DRIFT_RATIO : mix(props.x, props.xTo, t)
-  const ry = props.yTo === undefined ? props.y + d : mix(props.y, props.yTo, t)
+  const rx =
+    props.xTo === undefined
+      ? props.x * k + d * X_DRIFT_RATIO
+      : mix(props.x, props.xTo, t) * k
+  const ry = props.yTo === undefined ? props.y * k + d : mix(props.y, props.yTo, t) * k
 
   // perspective() 必须是列表里的第一个函数，否则不作用于后面的旋转
   const lens = props.perspective === undefined ? '' : `perspective(${props.perspective}rem) `

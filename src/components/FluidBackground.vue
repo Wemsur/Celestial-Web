@@ -13,6 +13,7 @@ import {
 
 import { observeScrollY } from '@/lib/scroll'
 import { brandHue, hsl } from '@/lib/theme'
+import { narrow } from '@/lib/viewport'
 
 /**
  * 流体背景
@@ -50,8 +51,11 @@ const SCRIM_OPACITY = 0.62
 /** 像素层的混入强度，对齐 Folia 的 ditheringOpacity */
 const DITHER_OPACITY = 0.55
 
-/** 着色器渲染上限，够铺满 1600×900 又不至于在 4K 上白烧 GPU */
-const MAX_SHADER_PIXELS = 1280 * 720
+/** 着色器渲染上限，够铺满 1600×900 又不至于在 4K 上白烧 GPU。
+ *  窄版另给一档：手机 GPU 弱得多，而竖屏视口本身也只有 400×900 上下，
+ *  按桌面的上限渲染纯属浪费 —— 背景是压在 0.62 不透明度的深灰后面的氛围层，
+ *  分辨率降一半看不出来，掉帧看得出来。 */
+const MAX_SHADER_PIXELS = narrow.value ? 640 * 480 : 1280 * 720
 
 const meshHost = ref<HTMLDivElement | null>(null)
 const ditherHost = ref<HTMLDivElement | null>(null)

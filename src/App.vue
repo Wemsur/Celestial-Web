@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import AutoUpdateSection from '@/sections/AutoUpdateSection.vue'
 import BackgroundSection from '@/sections/BackgroundSection.vue'
@@ -18,6 +18,7 @@ import SectionRail from '@/components/SectionRail.vue'
 import TopBar from '@/components/TopBar.vue'
 import FluidBackground from '@/components/FluidBackground.vue'
 import { refreshProgress } from '@/lib/scroll'
+import { narrow } from '@/lib/viewport'
 
 /**
  * 页面顺序即宣传顺序：
@@ -41,6 +42,15 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => window.removeEventListener('load', onLoad))
+
+/**
+ * 宽版 ↔ 窄版切换会同时改掉根字号和每节的滚动行程，
+ * 也就是整份文档的高度全变了。DOM 更新完必须重测一次，
+ * 否则各节的进度还按旧高度算，画面会停在一个错的 p 上。
+ */
+watch(narrow, () => {
+  nextTick(refreshProgress)
+})
 </script>
 
 <template>

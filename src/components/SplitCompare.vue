@@ -22,12 +22,19 @@ const props = withDefaults(
     /** 分割线扫过的进度区间 */
     from?: number
     to?: number
+    /**
+     * 紧凑版：角标与手柄按更小的尺寸画。
+     * 窄版里这张图只有 25rem 宽（宽版 76rem），角标和手柄却是绝对的 rem 尺寸，
+     * 照原样画会占掉画面小一半、把要对比的界面本身糊住。
+     */
+    compact?: boolean
   }>(),
   {
     leftLabel: 'Celestial Launcher',
     rightLabel: 'Modrinth App',
     from: 0.16,
     to: 0.86,
+    compact: false,
   },
 )
 
@@ -46,6 +53,13 @@ const leftLabelStyle = computed(() => ({
 const rightLabelStyle = computed(() => ({
   opacity: String(round(clamp01((92 - x.value) / 14))),
 }))
+
+/** 紧凑版的尺寸表。手柄圆点与角标都按窄版画面等比收小。 */
+const size = computed(() =>
+  props.compact
+    ? { knob: 1.5, icon: 0.75, badge: 'px-2 py-0.5 text-[0.625rem]', inset: 'left-2 top-2', insetR: 'right-2 top-2' }
+    : { knob: 2.25, icon: 1.125, badge: 'px-3 py-1 text-sm', inset: 'left-4 top-4', insetR: 'right-4 top-4' },
+)
 </script>
 
 <template>
@@ -69,14 +83,14 @@ const rightLabelStyle = computed(() => ({
     >
       <div
         class="absolute left-1/2 top-1/2 flex items-center justify-center rounded-full border border-solid"
-        style="
-          width: 2.25rem;
-          height: 2.25rem;
-          transform: translate(-50%, -50%);
-          border-color: var(--color-brand);
-          background: var(--surface-2);
-          box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.5);
-        "
+        :style="{
+          width: `${size.knob}rem`,
+          height: `${size.knob}rem`,
+          transform: 'translate(-50%, -50%)',
+          borderColor: 'var(--color-brand)',
+          background: 'var(--surface-2)',
+          boxShadow: '0 0.25rem 1rem rgb(0 0 0 / 0.5)',
+        }"
       >
         <svg
           viewBox="0 0 24 24"
@@ -85,7 +99,7 @@ const rightLabelStyle = computed(() => ({
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          style="width: 1.125rem; height: 1.125rem; color: var(--color-brand)"
+          :style="{ width: `${size.icon}rem`, height: `${size.icon}rem`, color: 'var(--color-brand)' }"
         >
           <polyline points="9 6 4 12 9 18" />
           <polyline points="15 6 20 12 15 18" />
@@ -95,14 +109,16 @@ const rightLabelStyle = computed(() => ({
 
     <!-- 角标 -->
     <div
-      class="scroll-driven absolute left-4 top-4 rounded-full border border-solid px-3 py-1 text-sm font-semibold"
+      class="scroll-driven absolute rounded-full border border-solid font-semibold"
+      :class="[size.inset, size.badge]"
       style="border-color: var(--color-brand); background: rgb(0 0 0 / 0.55); color: var(--color-brand)"
       :style="leftLabelStyle"
     >
       {{ leftLabel }} · 无广告
     </div>
     <div
-      class="scroll-driven absolute right-4 top-4 rounded-full border border-solid border-surface-5 px-3 py-1 text-sm font-semibold text-secondary"
+      class="scroll-driven absolute rounded-full border border-solid border-surface-5 font-semibold text-secondary"
+      :class="[size.insetR, size.badge]"
       style="background: rgb(0 0 0 / 0.55)"
       :style="rightLabelStyle"
     >

@@ -19,7 +19,17 @@ npm run build
 构建产物在 `dist/`，可直接托管在任意静态服务器。`vite.config.ts` 里 `base: './'`，
 所以放在域名根目录或子路径都能用（子路径要带结尾斜杠）。
 
-## 部署（pages.gay）
+## 部署
+
+站点现在托管在 **Vercel**，由 Vercel 监听 `push` 自己构建，无需额外配置。
+
+下面的 pages.gay 路径**保留但已停用自动触发**，作为备用发布路径 ——
+GitHub Actions 那份工作流只剩 `workflow_dispatch`，需要时在 Actions 页面手动 Run workflow；
+本地 `npm run deploy` 仍随时可用。要恢复自动部署，把
+[.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) 里注释掉的
+`push` 触发器放回来即可。
+
+### pages.gay（备用）
 
 pages.gay 不跑构建，它只把某个分支的**根目录**当站点根。所以流程是构建、
 把 `dist/` 的内容作为该分支的唯一一次提交推上去。不保留历史：产物没有值得追溯的
@@ -33,7 +43,7 @@ pages.gay 不跑构建，它只把某个分支的**根目录**当站点根。所
 
 仓库必须是公开的。pages.gay 有缓存层，推完几分钟才生效，`Ctrl+Shift+R` 强制刷新。
 
-### 方式一：本地推
+#### 方式一：本地推
 
 ```bash
 git remote add pages https://git.gay/<用户名>/pages.git
@@ -46,10 +56,10 @@ PAGES_BRANCH=main npm run deploy
 [scripts/deploy-pages.sh](scripts/deploy-pages.sh) 会构建、在临时 worktree 里生成孤儿提交、
 `--force` 推到目标分支。`PAGES_REMOTE`（默认 `pages`）和 `PAGES_BRANCH`（默认 `pages`）可覆盖。
 
-### 方式二：GitHub Actions 推
+#### 方式二：GitHub Actions 推
 
 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)：
-push 到 `master` / `main` 时在 GitHub 上构建，再把产物推到 git.gay。
+在 GitHub 上构建，再把产物推到 git.gay。**自动触发已停用**，只能手动 Run workflow。
 Settings → Secrets and variables → Actions 里配四项：
 
 | 类型 | 名称 | 值 |
@@ -81,13 +91,16 @@ DNS 侧子域名 `CNAME` 指向 `<分支>.<仓库>.<用户名>.pages.gay`；根�
 
 | 文件 | 内容 |
 | --- | --- |
-| [docs/DESIGN.md](docs/DESIGN.md) | 滚动引擎、缩放体系、组件职责、复刻件规范、下载与系统识别 |
-| [docs/CONTENT.md](docs/CONTENT.md) | 12 节的宣传点 → 内容/元素映射，逐节时间轴，站点外壳 |
+| [docs/DESIGN.md](docs/DESIGN.md) | 滚动引擎、缩放体系、两套版式、组件职责、复刻件规范、下载与系统识别 |
+| [docs/CONTENT.md](docs/CONTENT.md) | 12 节的宣传点 → 内容/元素映射，逐节时间轴，窄版逐节构图，站点外壳 |
 | [docs/ASSETS.md](docs/ASSETS.md) | 素材替换清单（截图、背景图、迁移视频） |
 
 ## 当前状态
 
 站点结构与动画已全部完成，截图与迁移视频都已就位（`dist/` 约 8.7 MB）。
+手机端适配已完成：竖屏窄屏走第二套版式（`(max-width: 900px) and (orientation: portrait)`），
+12 节各有窄版构图，详见 [docs/DESIGN.md](docs/DESIGN.md) 的「一之二、两套版式」
+与 [docs/CONTENT.md](docs/CONTENT.md) 的「窄版逐节构图」。
 剩下的可选项：`hero` 与 `upstream-home` 目前是同一张图，`translucency.webp` 无人引用。
 见 [docs/ASSETS.md](docs/ASSETS.md)。
 

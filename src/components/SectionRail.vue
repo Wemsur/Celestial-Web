@@ -218,4 +218,29 @@ function jumpTo(index: number): void {
     transition: none;
   }
 }
+
+/* ── 窄版 ──────────────────────────────────────────────────────────────
+   这条查询与 src/lib/viewport.ts 的 NARROW_QUERY 一致。
+   竖屏里这条轴退化成纯进度指示：贴到屏幕右缘、整体收窄，
+   章节名彻底不渲染 —— 触屏没有悬停，那个 tooltip 永远不会出现，
+   留着它只会让手指擦过屏幕右缘时误触发跳转。
+   横杠本身仍然可点，作为十二节之间的快速跳转。 */
+@media (max-width: 900px) and (orientation: portrait) {
+  .rail {
+    right: 0.5rem;
+    gap: 0.45rem;
+  }
+
+  .label {
+    display: none;
+  }
+
+  .bar {
+    width: 0.75rem;
+  }
+
+  .tick--active .bar {
+    width: 1.5rem;
+  }
+}
 </style>
