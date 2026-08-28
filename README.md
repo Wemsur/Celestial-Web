@@ -62,10 +62,12 @@ Settings → Secrets and variables → Actions 里配四项：
 两种方式产出完全一样，可以并存。git.gay 自己也是 Forgejo，如果那边开了 Actions，
 可以直接在 git.gay 上跑同样的步骤，不必绕 GitHub。
 
-自定义域名不用 `CNAME`，改用 `.domains` 文件：在项目根写一个 `.domains`
-（一行一个域名），两种方式都会把它复制进产物。DNS 侧子域名 `CNAME` 指向
-`<分支>.<仓库>.<用户名>.pages.gay`；根域名用 `A` / `AAAA` 加一条内容相同的 `TXT`
-（具体 IP 见 pages.gay 首页，会变）。
+自定义域名不用 `CNAME`，改用 `.domains` 文件，而且它必须放在**本仓库根目录**
+（当前内容：`celestial.wemsur.top`，一行一个域名），两种部署方式都会把它复制进产物。
+**不要**在 git.gay 那边手工建 `.domains`：部署是 `--force` 推一条孤儿提交，
+整个分支的树被 `dist/` 替换，手工加的文件会直接消失。
+DNS 侧子域名 `CNAME` 指向 `<分支>.<仓库>.<用户名>.pages.gay`；根域名用 `A` / `AAAA`
+加一条内容相同的 `TXT`（具体 IP 见 pages.gay 首页，会变）。
 
 ## 素材
 

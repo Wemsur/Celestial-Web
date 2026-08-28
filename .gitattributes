@@ -1,6 +1,9 @@
 # 这些脚本要在 Linux（GitHub Actions）上被 bash 解析，CRLF 会直接报错
 *.sh text eol=lf
 
+# pages.gay 逐行读域名，行尾带 CR 会被当成域名的一部分
+.domains text eol=lf
+
 # 二进制：不做行尾转换，也别尝试当文本 diff
 *.png binary
 *.webp binary
