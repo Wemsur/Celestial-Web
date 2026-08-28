@@ -1,0 +1,62 @@
+name: Deploy to pages.gay
+
+# 在 GitHub 上构建，把产物推到 git.gay 的 pages 分支。
+# pages.gay 不跑构建，它只把某个分支的根目录当站点根，所以这里推的是 dist/ 的内容。
+#
+# 需要在仓库 Settings → Secrets and variables → Actions 里配：
+#   secret  GITGAY_TOKEN   git.gay 的 access token，勾 write:repository
+#   variable GITGAY_REPO   目标仓库，形如 Wemsur/pages
+#   variable GITGAY_USER   token 所属用户名（Basic auth 的用户名）
+#   variable PAGES_BRANCH  目标分支；用户站（pages 仓库）填 main，项目站填 pages
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+# 产物是 --force 推的，两个 job 同时跑会互相覆盖
+concurrency:
+  group: pages-gay
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # 包含 vue-tsc --noEmit，类型不过就不部署
+      - run: npm run build
+
+      - name: Publish to git.gay
+        env:
+          GITGAY_TOKEN: ${{ secrets.GITGAY_TOKEN }}
+          GITGAY_REPO: ${{ vars.GITGAY_REPO }}
+          GITGAY_USER: ${{ vars.GITGAY_USER }}
+          PAGES_BRANCH: ${{ vars.PAGES_BRANCH || 'pages' }}
+        run: |
+          set -euo pipefail
+
+          # .domains 是 pages.gay 的自定义域名文件，不是 CNAME
+          if [ -f .domains ]; then cp .domains dist/.domains; fi
+
+          cd dist
+          git init -q -b "$PAGES_BRANCH"
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA:0:7}"
+
+          # 每次都是单提交 + --force：产物没有值得追溯的历史，
+          # 而几 MB 的图片和视频逐次累积会让仓库很快克隆不动。
+          # token 来自 secrets，GitHub 会在日志里打码。
+          git push --force \
+            "https://${GITGAY_USER}:${GITGAY_TOKEN}@git.gay/${GITGAY_REPO}.git" \
+            "HEAD:refs/heads/${PAGES_BRANCH}"

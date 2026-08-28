@@ -1,0 +1,26 @@
+{
+  "name": "celestial-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Celestial Launcher official promotional site",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "bash scripts/deploy-pages.sh"
+  },
+  "dependencies": {
+    "@paper-design/shaders": "0.0.80",
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.11",
+    "@types/node": "^22.13.1",
+    "@vitejs/plugin-vue": "5.2.1",
+    "tailwindcss": "4.1.11",
+    "typescript": "5.7.3",
+    "vite": "6.3.5",
+    "vue-tsc": "2.2.0"
+  }
+}

@@ -1,0 +1,387 @@
+# 设计与实现规范
+
+## 一、三条不可妥协的需求，以及各自的实现手段
+
+### 1. 元素不随页面上移
+
+每一节的 DOM 结构固定为「高行程 spacer + sticky 舞台」：
+
+```
+<section style="height: N vh">      ← 只提供滚动行程，本身不可见
+  <div style="position: sticky; top: 0; height: 100vh">   ← 舞台，被钉在视口
+    …内容…
+  </div>
+</section>
+```
+
+内容挂在 sticky 舞台里，所以页面滚动时它在屏幕上的位置不变。
+渐显/渐隐带的「轻微上浮」是舞台内部的 `translateY`（±1.2~2rem），与页面位移无关。
+
+实现见 [src/components/Stage.vue](../src/components/Stage.vue)。
+
+### 2. 滚多少动多少 —— 但让过渡看得完整
+
+[src/lib/scroll.ts](../src/lib/scroll.ts) 是唯一的滚动引擎：
+
+- 全局只有一个 `scroll` + 一个 `resize` 监听（`passive`），用 rAF 合并。
+- 进度公式 `p = clamp01((smoothY - sectionTop) / (sectionHeight - viewportHeight))`，
+  `p=0` 时舞台刚被钉住，`p=1` 时即将解除。
+- 每帧先集中读所有 `getBoundingClientRect`，再集中写样式，避免强制同步布局。
+- 进度量化到 `1/2000`，值未变则跳过该节的整个更新。
+- **不使用 CSS transition / animation**：所有动画量都是进度的纯函数。
+- `src/styles/main.css` 里的 `.scroll-driven` 对元素及全部后代强制
+  `transition: none !important; animation: none !important`，
+  从根上杜绝第三方或复刻件自带的时间驱动过渡。
+
+#### 输入平滑（`smoothY`）
+
+原来的做法是进度严格等于 `window.scrollY`，逐帧对齐、停手即停。
+问题出在输入本身：鼠标滚轮是一格一段的跳跃信号，严格对齐就等于
+「咔」地切到目标位置，中间的过渡根本没被渲染出来。
+
+所以引擎内部维护一个位置 `smoothY`，以指数衰减追赶真实 `scrollY`，
+**所有** section 进度和外壳订阅者拿到的都是 `smoothY`：
+
+```ts
+const HALF_LIFE = 120     // 剩余距离减半所需的毫秒数
+const SNAP_EPSILON = 0.4  // 差距小于此像素数直接归位并停帧
+
+const dt = min(now - lastTime, 100)
+smoothY += (scrollY - smoothY) * (1 - 2 ** (-dt / HALF_LIFE))
+```
+
+几点刻意的选择：
+
+- 用「半衰期（毫秒）」而不是「每帧走百分之几」，
+  这样 60Hz 和 144Hz 屏幕上的黏滞感一致。
+- 追上目标就**立刻停帧**，不留常驻 rAF 空转。
+- `dt` 上限 100ms：标签页切回来时不至于一帧跳完。
+- `resize` 与 `refreshProgress()` 直接 `snap()` 到真实位置 ——
+  尺寸变了构图本来就会跳，再平滑只显得拖沓。
+- `prefers-reduced-motion: reduce` 下完全不平滑，退回严格对齐。
+
+所以「滚多少动多少」仍然成立（`smoothY` 只由 `scrollY` 决定，没有自走动画），
+但不再要求逐帧严格相等。这是**一处**输入平滑，不是给每个元素各自加过渡 ——
+后者会让不同元素的时序互相错开，那才是要避免的。
+
+节奏方面，各节 `:length` 在此基础上又整体乘了 2（合计 6660vh，见 `docs/CONTENT.md`），
+同一段切换需要滚更久。
+
+`refreshProgress()` 供外部在文档高度变化后强制重算：
+[src/App.vue](../src/App.vue) 在 `window load`、`document.fonts.ready`、挂载后一帧各调一次，
+避免首屏进度算在图片/字体加载前的旧高度上。
+
+`observeScrollY(cb)` 是给「不属于任何一节」的站点外壳（顶栏、章节轴、滚动提示）用的订阅口：
+它复用同一个监听与同一个 rAF，回调拿到 `(smoothY, viewportHeight)`。
+返回值是取消订阅函数；只有 section 与外壳订阅者都清空时才会真正摘掉监听。
+外壳组件把进度写成 `smoothY / viewportHeight` 的比例，
+这样「滚过第一屏的多少才触发」与窗口尺寸无关。
+
+站内基于时间的东西只有三处，都是界面反馈而不是内容动画：
+`smoothY` 的输入平滑、`ScrollHint` 箭头的浮动（`@keyframes nudge`）、
+以及 `SectionRail` 横杠与章节名的悬浮过渡。三者都在
+`prefers-reduced-motion: reduce` 下关闭，后两者都在 `<main>` 之外，
+不与 `.scroll-driven` 的禁令冲突。
+
+### 3. 任何窗口尺寸下显示效果完全一致
+
+- 基准分辨率 1600×900。根字号 `html { font-size: clamp(9px, min(1vw, 1.7778vh), 30px) }`，
+  即取宽度与高度中更紧的那一维，保证等比缩放而不是拉伸。
+- 站内**所有**尺寸（字号、间距、位移、图片宽度、复刻件缩放）一律用 `rem`，绝不用 px。
+- 每个舞台内是一块固定 100rem × 56.25rem（16:9）的画布，
+  `left/top` 都是相对这块画布的 rem 坐标。
+  因此「元素只露出一部分」这种刻意裁切，在任何窗口尺寸下裁在完全相同的位置。
+
+---
+
+## 二、动画原语
+
+| 组件 | 职责 |
+| --- | --- |
+| [Stage.vue](../src/components/Stage.vue) | spacer + sticky + 固定 rem 画布，作用域插槽把 `p` 交给子内容 |
+| [Reveal.vue](../src/components/Reveal.vue) | 渐显 + 上浮进 / 上浮出，可选入场模糊 |
+| [Tilt.vue](../src/components/Tilt.vue) | 轻微 3D 倾斜。默认绕基准角做极小来回位移（`drift`）；给了 `xTo` / `yTo` 就改成随 `p` 单向扫到目标角；给了 `perspective` 则自带局部透视 |
+| [Copy.vue](../src/components/Copy.vue) | 眉标 + 标题 + 正文 + 小字注解的排版单元 |
+| [ImageFrame.vue](../src/components/ImageFrame.vue) | 全站统一的截图边框（圆角 + 描边 + 阴影） |
+
+`Reveal` 的参数与公式：
+
+```ts
+{ inStart: 0, inEnd: 0.16, outStart: 0.84, outEnd: 1, distance: 1.6, noExit: false, blur: 0 }
+
+rise      = smooth(phase(p, inStart, inEnd))
+fall      = noExit ? 0 : smooth(phase(p, outStart, outEnd))
+opacity   = min(rise, 1 - fall)
+translateY = mix(distance, 0, rise) - mix(0, distance, fall)
+```
+
+`phase(p,a,b)` 把 `p` 归一化到 `[a,b]` 区间，`smooth` 是 smoothstep。
+错开各元素的 `inStart/inEnd` 即可得到层次分明的入场，而不需要任何延时。
+最后一屏用 `noExit`（页面终点，不该再淡出）。
+
+### `perspective`：为什么大角度旋转会看起来像被压扁
+
+舞台（`main.css` 的 `.perspective`）统一给 `perspective: 160rem`。这个距离对
+「桌面上的实物」那种几度的小倾斜是够的，但相对元素自身尺寸太远了 ——
+一张 68rem 宽的图放在 160rem 远处，投影已经接近正交，`rotateX` 的效果几乎只剩
+纵向缩短，近的那条边并没有明显变大，于是看起来是「被压扁」而不是「在转」。
+
+所以 `Tilt` 有一个可选的 `perspective`（rem），给了就在 transform 列表的**最前面**
+写出 `perspective(Nrem)`（必须是第一个函数，否则不作用于后面的旋转）。
+它以元素自己的 `transform-origin` 为消失点，距离近得多，盖过舞台那个远距离透视，
+近大远小就出来了。经验值取元素自身宽度上下：首屏主图 68rem 宽用 72rem，
+Migration 视频 66rem 用 70rem，FolderTruth 截图 52rem 用 58rem。
+
+只有真正需要「转面」的元素才给，其余保持舞台的统一透视。
+
+### `TIGHTEN`：节与节之间的空档
+
+原来节交界处会出现一长段「上一屏已经淡完、下一屏还没开始」的空白滚动。
+舞台覆盖本身是没有缝的（第 N 节 `p=1` 时它的 sticky 舞台正好铺满视口，
+第 N+1 节接手），问题全在淡入淡出窗口开得太宽。
+
+各节的 `inStart` / `outEnd` 决定出场顺序，不能动。所以 `Reveal` 里加了一个收紧系数：
+
+```ts
+const TIGHTEN = 0.5
+inEnd    = inStart + (inEnd - inStart) * TIGHTEN
+outStart = outEnd - (outEnd - outStart) * TIGHTEN
+```
+
+窗口分别向 `inStart` 和 `outEnd` 两端收紧，内容更早到位、更晚离开，
+交界处的空档随之压缩，而出场顺序完全不变。`1` = 用原始区间，越小越紧凑。
+
+绕开 `Reveal` 自己算透明度的两节（`HeroSection` 因为 `p=0` 必须已完全可见，
+`FolderTruthSection` 因为要在同一位置做文案→动画的交接）拿不到 `TIGHTEN`，
+它们的区间是手写收紧的。改动这两节时要记得同步。
+
+另外，所有 section 的 `:length` 也整体乘了 2（合计 6660vh），见 `docs/CONTENT.md`。
+
+缓动函数集中在 [src/lib/ease.ts](../src/lib/ease.ts)：`clamp01 / phase / smooth / mix / window01 / floatY / round`。
+
+---
+
+## 三、启动器 UI 复刻规范
+
+需求要求「展示元素时必须参考启动器代码以获得完全相同的显示效果」。做法：
+
+1. **照抄 token 与类名**。启动器的 Tailwind preset 与 `variables.scss` 里的
+   色值 / 圆角 / 阴影已搬进 [src/styles/main.css](../src/styles/main.css) 的 `@theme` 与 `:root`，
+   复刻件里直接写 `bg-bg-raised`、`border-surface-5`、`text-contrast` 等同名类。
+2. **图标 SVG 路径逐字复制**，见 [LauncherIcon.vue](../src/components/launcher/LauncherIcon.vue)。
+3. **文案取自启动器的 zh-CN 语言包**，不自己编。
+4. **原生 1:1 尺寸构建，再用外层 `transform: scale(N)` 放大**到宣传所需的视觉体量，
+   并显式指定 `transform-origin` 来控制它从哪条边出画。
+5. **不可点击**：根节点带 `.replica`，强制 `pointer-events: none` / `user-select: none`。
+6. **对辅助技术隐藏**：复刻件根节点带 `aria-hidden="true"`。
+   它们是「界面示意图」，语义由旁边的正文承担；
+   否则屏幕阅读器会把假的账号列表、假的通知、假的滑块当成真控件念出来。
+
+复刻件清单：
+
+| 组件 | 对应启动器位置 |
+| --- | --- |
+| [NavTabsReplica.vue](../src/components/launcher/NavTabsReplica.vue) | 顶部实例库切换器 |
+| [HueSlider.vue](../src/components/launcher/HueSlider.vue) | 外观设置 · 主题色滑块 |
+| [BackgroundDropZone.vue](../src/components/launcher/BackgroundDropZone.vue) | 外观设置 · 自定义背景拖拽框 |
+| [OfflineLoginDemo.vue](../src/components/launcher/OfflineLoginDemo.vue) | 右侧栏 Accounts card + 离线登录 Modal |
+| [UpdateToastDemo.vue](../src/components/launcher/UpdateToastDemo.vue) | `PopupNotificationPanel` + `ProgressBar` |
+| [FolderCopyDemo.vue](../src/components/launcher/FolderCopyDemo.vue) | 非复刻：手绘的文件管理器示意（用于「文件夹即真相」） |
+| [Cursor.vue](../src/components/launcher/Cursor.vue) | 非复刻：动画用的鼠标指针 |
+
+### 测量陷阱（已踩过）
+
+复刻件外层套了 `scale()` / `rotateY()`，`getBoundingClientRect()` 返回的是**变换后**的坐标，
+而动画里的光标位置是**未变换的局部 rem**。所以 `OfflineLoginDemo` 里的 `centerOf()`
+用 `offsetLeft` / `offsetTop` / `offsetParent` 逐层累加，只依赖布局、不受变换影响。
+
+---
+
+## 四、主题色联动
+
+调色板由单个自定义属性 `--brand-hue` 驱动。
+[HueDriver.vue](../src/components/HueDriver.vue) 在副作用里（而不是渲染函数里）
+把当前 hue 写到 `document.documentElement`，卸载时移除——
+于是「自定义主题色」那一节向下滚动会实时改变整站配色。
+
+初始值 `38` 抄的是启动器的默认色相（`use-theme.ts` 里 `hueValue` 的默认值），
+所以页面刚打开时的配色与刚装好的启动器一致。
+
+### 色相的闭环：38 → 360 ≡ 0 → 38
+
+整条色相旅程跨两节，是一个闭环：
+
+| 阶段 | 谁负责 | 值 |
+| --- | --- | --- |
+| 绕圈 | `ThemeColorSection` `p` 0.12→0.9 | `38 → 360`，单调上升 |
+| 到顶 | `ThemeColorSection` `p` 0.9→1 | 滑块停在最右端；**驱动值换成 0** |
+| 空档 | 两节之间约一屏 | 保持 0 不动 |
+| 收回 | `BackgroundSection` `p` 0.04→0.4 | `0 → 38` |
+
+`38 → 360` **中途不回头**：色相往回走会让人误以为自己滚错了方向。
+到顶那一步用的是取模，`drivenHue = hueOf(p) % 360`，只在正好 360 的端点上生效 ——
+色相环上 360° 与 0° 是同一个颜色，所以画面上什么都不跳，
+只是把「已经绕完一整圈、回到起点」落实到数值上。
+滑块显示仍读未取模的 `hueOf`，所以它停在最右端而不是跳回最左端。
+
+`BackgroundSection` 把值收回默认色相，是因为它后面的七节讲的都不是主题色，
+停在一个随机色相上会让人以为那才是产品的默认外观。那一节没有色相条，
+所以这段变化只体现在界面配色与流体背景上。
+
+### 为什么 `HueDriver` 需要 `active`
+
+所有 section 从头到尾都挂载着，所以两个 `HueDriver` 同时存在。
+若都无条件写 `--brand-hue`，谁最后更新谁说话，顺序还取决于组件更新次序 —— 不可控。
+约定是每个节只在自己真正负责的进度区间里 `active`：
+`ThemeColorSection` 用 `p < 1`，`BackgroundSection` 用 `p > 0`。
+两者不可能同时成立（前者 `p=1` 之后后者才 `p>0`），
+而中间那段没人 `active` 的空档里变量保持上一个写入值不动 ——
+那正好就是「停在最头上」的那一屏。
+
+`@theme` 里的 `--color-brand` 必须写成字面表达式（`var(--color-green-500)`）
+而不是 `var(--color-brand)`，否则会与 `:root` 的同名声明构成自引用循环。
+
+`--brand-hue` 还有一个 JS 侧的孪生体：[src/lib/theme.ts](../src/lib/theme.ts) 的 `brandHue` ref。
+WebGL 背景拿不到 CSS 变量（它要的是具体颜色字符串），而每帧
+`getComputedStyle(documentElement)` 会白白触发样式重算。所以 `HueDriver` 一次写两处，
+需要颜色值的地方读这个 ref。**唯一的写入方是 `HueDriver`**，
+`DEFAULT_BRAND_HUE` 必须与 `main.css` 的 `:root { --brand-hue }` 保持一致。
+
+---
+
+## 五、流体背景
+
+[src/components/FluidBackground.vue](../src/components/FluidBackground.vue)。
+构图参考开源音乐播放器 [Folia](https://github.com/chthollyphile/folia-major) 的
+「隐现 / latent」背景，实现用 [Paper Shaders](https://shaders.paper.design)
+（`@paper-design/shaders`，Apache-2.0，零传递依赖）。
+
+三层，自下而上：
+
+| 层 | 内容 |
+| --- | --- |
+| 流体 | `meshGradientFragmentShader`，6 色的色团在有机噪声里游动（`distortion 0.8` / `swirl 0.1` / `grainOverlay 0.01`），外层 `scale(1.025)` 让切口落在视口外，`saturate(1.04) brightness(0.94)` |
+| 像素 | `ditheringFragmentShader`，`shape=warp` + `type=4x4` 的有序抖动点阵（`pxSize 2.5`），`scale(1.015)`，`mix-blend-mode: soft-light`，不透明度 `0.55` |
+| 压暗 | 一层纯 `--surface-1`，不透明度 `0.62` |
+
+soft-light 是关键：点阵混进流体的明暗里，看起来是「流体自己的颗粒」，
+而不是盖在上面的一张网。除压暗层的数值外，参数都沿用 Folia 的
+`DEFAULT_LATENT_BACKGROUND_TUNING`。压暗从它的 `0.35` 提到 `0.62`，
+因为 Folia 的背景后面是大字歌词，本站正文只有 1rem 上下，色团必须退到氛围的位置。
+
+### 配色（对应需求「主题色为主 + 少量高光白 + 大量深灰」）
+
+流体层六格里深灰占三格，所以色团大部分时间是暗的：
+
+```
+hsl(h, 56%, 62%)   ← --color-green-500，启动器品牌色本身
+hsl(h, 31%, 26%)   ← 同色相压暗，品牌色到深灰之间的过渡
+#1a1a1a            ← --surface-1
+#202020            ← --surface-2
+#111111            ← 比页面底色更暗，留出真正的暗区
+hsl(h, 26%, 93%)   ← --color-text-primary，唯一的高光格
+```
+
+像素层 `colorBack: #1a1a1a` / `colorFront:` 品牌色 —— 点阵是「主题色的颗粒」。
+`h` 来自 `brandHue` ref，`watch` 到它变化就 `setUniforms` 重新上色，
+于是「自定义主题色」那一节滚动时背景跟着整站一起改色。
+
+`getShaderColorFromString` 的 hsl 正则只吃逗号写法且分量必须是整数，
+所以颜色一律经 `lib/theme.ts` 的 `hsl()` 拼装（内部 `Math.round`）——
+`ThemeColorSection` 的 `hueOf` 返回的是两位小数。
+
+### 时间来自滚动，不是墙上时钟
+
+Folia 靠音频与 rAF 推进 `u_time`。本站的铁律是「动画量是滚动位置的纯函数」，
+所以两个 `ShaderMount` 都以 `speed = 0` 创建，改由 `observeScrollY` 推：
+
+```ts
+const MESH_FRAME_PER_PX = 0.36
+const DITHER_FRAME_PER_PX = 0.12
+
+stopScroll = observeScrollY((smoothY) => {
+  meshMount?.setFrame(smoothY * MESH_FRAME_PER_PX)
+  ditherMount?.setFrame(smoothY * DITHER_FRAME_PER_PX)
+})
+```
+
+读 `shader-mount.js` 确认这条路是干净的：`render()` 里
+`if (this.currentSpeed !== 0) { … } else { this.rafId = null }`，
+即 **speed 0 时内部 rAF 完全不排队**；而 `setFrame(ms)` 直接赋 `currentFrame`
+并同步重绘一次。于是「流动」等于「在滚」，手一停画面就停，静止时零开销。
+
+两个速率的比例 `0.36 : 0.12` 沿用 Folia 默认的 `meshSpeed 0.3 : ditheringSpeed 0.1`：
+流体走得快、点阵走得慢，两层不会同步得像一整块。
+想换成参考实现那种自走的缓慢漂移，把两个常量改成 `setSpeed` 的入参即可，是一行的事。
+
+背景本身 `position: fixed`，不随文档滚动 —— 它的「运动」全部由着色器时间承担，
+与第 1 条「元素不随页面上移」是同一条规矩。`maxPixelCount = 1280×720`、
+`minPixelRatio = 1`，够铺满基准分辨率又不至于在 4K 上白烧 GPU。
+
+### 层叠：为什么 `body` 要 `isolation: isolate`
+
+背景用 `-z-10` 铺在所有内容后面。`body` 若不是层叠上下文，这个负层级会一路冒到
+根元素的层叠上下文里 —— 按绘制顺序，`body` 自己的 `--surface-1` 底色反而画在它上面，
+背景被遮死。`main.css` 因此给 `body` 加了 `isolation: isolate`：
+只造层叠上下文，不像 `position: relative` 那样改变后代绝对定位的包含块。
+
+各节舞台本身是透明的，只有 `HeroSection` 与 `FolderTruthSection` 的图片框
+带 `bg-surface-2`（那是截图边框，本来就该是实心的）。
+
+---
+
+## 六、下载与系统识别
+
+### 发布源
+
+安装包直接来自 git.gay 上的 `celestial-launcher/Celestial`，
+和启动器自己的自动更新**同一个渠道**（对照启动器的
+`apps/app-frontend/src/helpers/update.ts`：`REPO_OWNER` / `REPO_NAME` / `releases/latest`）。
+
+[src/lib/release.ts](../src/lib/release.ts) 在浏览器里直接打
+`https://git.gay/api/v1/repos/celestial-launcher/Celestial/releases/latest`。
+Forgejo 这个接口回 `Access-Control-Allow-Origin: *`，所以静态站不需要任何代理或构建期烘焙。
+
+- 模块级 ref + `started` 兜底，`useRelease()` 被多个组件调用也只请求一次。
+- 跳过 `draft` / `prerelease`。
+- 任何一步失败（网络、WAF、字段缺失）都退化成指向发布页 `RELEASES_PAGE`，
+  下载入口不会变成死链。
+- `failed` 为真时页面上会多一行说明，而不是静默失败。
+
+启动器的 `apps/app/src/main.rs` 里有条注释提到 git.gay 前面挂着 WAF，
+会对没有 / 伪造 User-Agent 的请求回 403。那是 Rust 端下载器的事，
+浏览器 `fetch` 自带正常 UA，实测可用。
+
+### 系统识别
+
+[src/lib/platform.ts](../src/lib/platform.ts) 先看 `navigator.userAgentData.platform`，
+不可用时退回 `userAgent` 字符串。
+
+含移动端关键字的一律判为 `unknown` —— Android 的 UA 里带 `linux`，
+不做这层拦截手机访客会被推荐一个 AppImage。`unknown` 时按钮变成「查看全部安装包」。
+
+各系统按扩展名优先级挑主推包：
+
+| 系统 | 优先顺序 |
+| --- | --- |
+| Windows | `-setup.exe` → `.exe` → `.msi` |
+| macOS | `.dmg` → `.app.tar.gz` |
+| Linux | `.appimage` → `.deb` → `.rpm` |
+
+同平台没被选中的格式进 `alternates`，在主按钮下面按扩展名大写列出。
+
+### 图标
+
+`src/assets/icons/` 里的 `windows / apple / linux / github` 逐字复制自启动器
+`packages/assets/external/`，`arrow-down` 来自 `packages/assets/icons/`；
+`bilibili` 上游没有，是手写的。
+
+它们用 `?raw` 导入再 `v-html` 内联（见 [brand-icons.ts](../src/lib/brand-icons.ts) 与
+[BrandIcon.vue](../src/components/BrandIcon.vue)），
+这样 `fill="currentColor"` 还有效、能跟着 `color` 走；
+`<img>` 做不到。`BrandIcon` 尺寸写成 `1em × 1em` 以跟随 `font-size`，
+并且 `:deep(title) { display: none }` —— 上游 SVG 带 `<title>`，内联后会当可见文字渲染出来。
+
+品牌图标（`celestial-colored.svg` / `celestial.svg`）与启动器
+`apps/app-frontend/src/assets/` 下的同名文件逐字节一致。
+站内一律用彩色版，包括 `index.html` 的 favicon。

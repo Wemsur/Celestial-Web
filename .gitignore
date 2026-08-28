@@ -1,0 +1,43 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-ssr/
+*.local
+
+# scripts/deploy-pages.sh 的临时 worktree
+.pages-publish/
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+*.swp
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# typescript
+*.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+
+# 大体积宣传素材源文件（录屏 / 原始视频），不入库
+# 站点实际使用的压缩版本放在 src/assets 下并显式提交
+/media-src/
+*.mov
+*.mkv
+*.avi

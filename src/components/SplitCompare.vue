@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { clamp01, round, smooth } from '@/lib/ease'
+
+/**
+ * 左右分割对比
+ *
+ * 同一个视窗里叠两张图：底层是右侧的对照（Modrinth App，带广告位），
+ * 上层是 Celestial Launcher（无广告），按分割线位置从左侧裁切显示。
+ * 分割线位置 = 滚动进度，向下滚动它就从左扫到右。
+ */
+const props = withDefaults(
+  defineProps<{
+    p: number
+    /** 左侧（Celestial，无广告） */
+    left: string
+    /** 右侧（Modrinth App，有广告） */
+    right: string
+    leftLabel?: string
+    rightLabel?: string
+    /** 分割线扫过的进度区间 */
+    from?: number
+    to?: number
+  }>(),
+  {
+    leftLabel: 'Celestial Launcher',
+    rightLabel: 'Modrinth App',
+    from: 0.16,
+    to: 0.86,
+  },
+)
+
+/** 分割线位置，2%–98%，两端各留一点让两侧都始终有一条可见 */
+const x = computed(() => {
+  const t = smooth(clamp01((props.p - props.from) / (props.to - props.from)))
+  return 2 + t * 96
+})
+
+const clip = computed(() => ({ clipPath: `inset(0 ${round(100 - x.value, 3)}% 0 0)` }))
+const linePos = computed(() => ({ left: `${round(x.value, 3)}%` }))
+
+const leftLabelStyle = computed(() => ({
+  opacity: String(round(clamp01((x.value - 16) / 14))),
+}))
+const rightLabelStyle = computed(() => ({
+  opacity: String(round(clamp01((92 - x.value) / 14))),
+}))
+</script>
+
+<template>
+  <div
+    class="scroll-driven pointer-events-none relative select-none overflow-hidden rounded-2xl border border-solid border-surface-5 bg-surface-2"
+    style="box-shadow: 0 2rem 4rem rgb(0 0 0 / 0.5)"
+  >
+    <!-- 底层：有广告的对照 -->
+    <img :src="right" alt="" class="block h-auto w-full" draggable="false" />
+
+    <!-- 上层：无广告，按分割线裁切 -->
+    <div class="scroll-driven absolute inset-0" :style="clip">
+      <img :src="left" alt="" class="block h-auto w-full" draggable="false" />
+    </div>
+
+    <!-- 分割线 -->
+    <div
+      class="scroll-driven absolute bottom-0 top-0"
+      style="width: 2px; margin-left: -1px; background: var(--color-brand); box-shadow: 0 0 1.5rem var(--color-brand-shadow)"
+      :style="linePos"
+    >
+      <div
+        class="absolute left-1/2 top-1/2 flex items-center justify-center rounded-full border border-solid"
+        style="
+          width: 2.25rem;
+          height: 2.25rem;
+          transform: translate(-50%, -50%);
+          border-color: var(--color-brand);
+          background: var(--surface-2);
+          box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.5);
+        "
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          style="width: 1.125rem; height: 1.125rem; color: var(--color-brand)"
+        >
+          <polyline points="9 6 4 12 9 18" />
+          <polyline points="15 6 20 12 15 18" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 角标 -->
+    <div
+      class="scroll-driven absolute left-4 top-4 rounded-full border border-solid px-3 py-1 text-sm font-semibold"
+      style="border-color: var(--color-brand); background: rgb(0 0 0 / 0.55); color: var(--color-brand)"
+      :style="leftLabelStyle"
+    >
+      {{ leftLabel }} · 无广告
+    </div>
+    <div
+      class="scroll-driven absolute right-4 top-4 rounded-full border border-solid border-surface-5 px-3 py-1 text-sm font-semibold text-secondary"
+      style="background: rgb(0 0 0 / 0.55)"
+      :style="rightLabelStyle"
+    >
+      {{ rightLabel }} · 内置广告
+    </div>
+  </div>
+</template>
