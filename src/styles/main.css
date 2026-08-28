@@ -209,6 +209,22 @@ body {
   cursor: default !important;
 }
 
+/* 唯一的例外：被明确标成「可拖动」的那一小块。
+   复刻件仍然不可点击（点了不会有任何界面反应），但用户可以用手拖着它走 ——
+   拖动改的是滚动位置，不是控件状态，所以它没有背离「复刻件不是真控件」这条。
+   目前只有主题色滑块用到（对比条与背景滚轮不是复刻件，不受上面那条约束）。
+
+   两个类名的特异性高于 `.replica *`，所以在同为 !important 的声明里胜出。
+
+   **只放开这一层，不放开后代**（没有 `.replica-drag *`）：里面那个
+   `<input type="range">` 必须继续吃 `.replica *` 的 pointer-events: none，
+   否则浏览器会拿它当真滑块自己拖起来 —— `readonly` 对 range 是无效的。
+   拦掉之后指针直接落在这个容器上，由 useProgressDrag 独家处理。 */
+.replica .replica-drag {
+  pointer-events: auto !important;
+  cursor: ew-resize !important;
+}
+
 /* 复刻件内部的按钮/输入框需要抹掉浏览器默认外观，才能和启动器一致 */
 .replica button,
 .replica input {

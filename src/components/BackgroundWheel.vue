@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { clamp01, mix, round } from '@/lib/ease'
+import { useProgressDrag } from '@/composables/useProgressDrag'
 
 /**
  * 自定义背景 3D 滚轮
  *
  * 数张背景截图沿一段圆弧排布，正中一张正对镜头，两侧向后退并侧转。
  * 滚动进度直接映射到「当前第几张」，进度回退轮子就反向转。
+ *
+ * 轮子**也可以左右划**。与对比条不同，这里用的是位移式映射：手指横向走过
+ * 一张图的间距就翻过一张，不是「按到哪儿就跳到哪儿」—— 圆弧上的图不是
+ * 一条线性刻度，按位置映射会让指下的那张图跟着手指变形，很怪。
+ * 划动同样只是改滚动位置，见 `useProgressDrag`。
  */
 const props = withDefaults(
   defineProps<{
@@ -25,9 +31,13 @@ const props = withDefaults(
 
 const RAD = Math.PI / 180
 
+/** 索引映射的区间；`index` 与拖动的反解都读这两个常量，改一处即可。 */
+const INDEX_FROM = 0.08
+const INDEX_SPAN = 0.84
+
 /** 进度 → 浮点索引；首尾留一点余量，进出场时轮子不会已经转过头 */
 const index = computed(() => {
-  const t = clamp01((props.p - 0.08) / 0.84)
+  const t = clamp01((props.p - INDEX_FROM) / INDEX_SPAN)
   return t * (props.images.length - 1)
 })
 
@@ -99,10 +109,37 @@ const slides = computed<Slide[]>(() => {
   }
   return out
 })
+
+/**
+ * 划动 → 进度。
+ *
+ * 相邻两张的**屏幕**横向间距是 `sin(step) × radius` rem（圆弧的弦在 x 上的投影），
+ * 所以手指横向走过这么远就等于翻过一张。除掉 `f.scale` 是因为外层可能套着
+ * `transform: scale()`，`getBoundingClientRect` 给的是变换后的像素。
+ * 拖动方向与轮子相反（手往左推，后面的图过来），所以取负。
+ */
+const root = ref<HTMLElement | null>(null)
+const { dragging } = useProgressDrag(root, {
+  progress: () => props.p,
+  toProgress: (f) => {
+    const last = props.images.length - 1
+    if (last <= 0) return f.startP
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const spacing = Math.sin(props.step * RAD) * props.radius * rem * f.scale
+    if (spacing <= 0) return f.startP
+    const startIndex = clamp01((f.startP - INDEX_FROM) / INDEX_SPAN) * last
+    const target = clamp01((startIndex - f.dx / spacing) / last)
+    return INDEX_FROM + target * INDEX_SPAN
+  },
+})
 </script>
 
 <template>
-  <div class="perspective scroll-driven pointer-events-none relative flex h-full w-full items-center justify-center">
+  <div
+    ref="root"
+    class="perspective scroll-driven relative flex h-full w-full items-center justify-center"
+    :style="{ cursor: dragging ? 'grabbing' : 'grab' }"
+  >
     <div
       v-for="s in slides"
       :key="s.key"

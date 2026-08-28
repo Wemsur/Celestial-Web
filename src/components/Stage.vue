@@ -54,7 +54,10 @@ const canvas = computed(() =>
 </script>
 
 <template>
-  <section ref="root" class="relative w-full" :style="{ height: `${length}vh` }">
+  <!-- data-stage 是给 useProgressDrag 找「我属于哪一节」用的标记。
+       不能靠 closest('section')：复刻件自己也可能是 <section>
+       （HueSlider 就照抄了启动器的标签），那样会找到复刻件本身。 -->
+  <section ref="root" data-stage class="relative w-full" :style="{ height: `${length}vh` }">
     <!-- sticky 舞台：内容被钉在视口里，不随页面上移 -->
     <div class="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden">
       <div

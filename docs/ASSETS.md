@@ -98,3 +98,45 @@ bash scripts/video-optimize.sh
 | `src/assets/brand/celestial.svg` | 单色 logo |
 | `src/assets/brand/celestial-colored.svg` | 彩色 logo，用在下载页 |
 | `src/assets/brand/steve.png` | 64×64 皮肤，用 CSS 裁出离线登录演示里的头像。**保持 PNG** |
+
+## 五、首屏字标
+
+首屏那一行 `Celestial Launcher` 是花体（Old English Text MT），但**站点里没有这个字体**——
+它被烤成了 SVG 轮廓：[src/components/Wordmark.vue](../src/components/Wordmark.vue)，
+一个内联 `<svg fill="currentColor">`，8.4 KB。
+
+| 件 | 说明 |
+| --- | --- |
+| `src/components/Wordmark.vue` | 生成物，**不要手改** |
+| `scripts/wordmark-to-svg.py` | 生成脚本，依赖 `fontTools` |
+| 字体本身 | **不入库**，本机装了就有（Windows 自带） |
+
+```bash
+python scripts/wordmark-to-svg.py "/c/Windows/Fonts/OLDENGL.TTF"
+```
+
+第二个参数可以换文字（默认 `Celestial Launcher`）。脚本做三件事：按 `kern` 表排好字距
+（这支 1992 年的字体没有 GPOS）、把墨迹范围量出来当 viewBox（所以外部给的 `width`
+就是字标看起来的宽度，没有字体自带的上下留白）、y 轴翻转成 SVG 坐标系。
+量出的墨迹是 15350 × 1799 单位，宽高比 8.5325。
+
+用法是给 rem 宽度，高度自动按比例算：宽版 `:width="46"`，窄版 `:width="21"`
+（窄版因此从原来的两行文字变成一行字标）。外层仍是 `<h1>`，可读文本由 svg 的
+`aria-label` 提供，所以文档结构和读屏软件都没有损失。
+
+**为什么烤轮廓而不是 `@font-face`。** 两条理由，授权是主要的：
+
+> Typeface © of The Monotype Corporation plc. Data © of The Monotype Corporation plc /
+> Type Solutions Inc. 1990-92. Portions © 1992 Microsoft Corp.
+
+Old English Text MT 是随 Windows 分发的**商业字体**，那份授权只覆盖本机使用；
+把 ttf 当站点资源公开托管属于再分发字体软件，需要 Monotype 的 web 授权。
+烤成轮廓之后页面里没有字体软件，只有一张「这两个词长这样」的图形，
+也没人能从站点把字体扒回去 —— 这是字体授权普遍区分的两件事（分发字体 vs. 用字体做东西）。
+
+顺带解决的：不必再等一个 91 KB 的字体文件下载完（`font-display` 怎么设都有取舍），
+字标随首屏 HTML 一起到；`fill="currentColor"` 让它照旧继承 `text-contrast`，
+主题色一节改 `--brand-hue` 时字标跟着变，活字体也只能做到这样。
+
+要换成开源花体（比如 [UnifrakturMaguntia](https://fonts.google.com/specimen/UnifrakturMaguntia)，OFL）
+就拿那个 ttf 重跑一次脚本，别处不用动。

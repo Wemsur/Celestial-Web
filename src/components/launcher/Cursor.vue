@@ -6,10 +6,14 @@ import { mix, round } from '@/lib/ease'
 /**
  * 演示用鼠标指针。
  * 位置与按下状态全部由滚动进度算出，纯展示，不接收任何事件。
+ *
+ * `x` / `y` 指的是**箭头尖端**（热点），不是这个 div 的左上角。
+ * 真实鼠标就是尖端落在按钮上的，按盒子左上角对位会让整个箭头往右下偏
+ * 约 0.3rem —— 在放大 1.3~2.6 倍的复刻件上肉眼可见，看起来像"没点准"。
  */
 const props = withDefaults(
   defineProps<{
-    /** 相对父容器的位置，单位 rem */
+    /** 箭头尖端相对父容器的位置，单位 rem */
     x: number
     y: number
     /** 0 = 松开，1 = 按下 */
@@ -21,11 +25,21 @@ const props = withDefaults(
   { pressed: 0, ripple: 0, opacity: 1 },
 )
 
+/**
+ * 箭头尖端在图形里的偏移。
+ * SVG 是 1.5rem 见方、viewBox 24 单位，path 的起点（尖端）在 (5, 2.5)。
+ */
+const GLYPH = 1.5
+const TIP_X = (5 / 24) * GLYPH
+const TIP_Y = (2.5 / 24) * GLYPH
+
 const style = computed(() => ({
-  left: `${round(props.x, 3)}rem`,
-  top: `${round(props.y, 3)}rem`,
+  left: `${round(props.x - TIP_X, 3)}rem`,
+  top: `${round(props.y - TIP_Y, 3)}rem`,
   opacity: String(round(props.opacity)),
   transform: `scale(${round(mix(1, 0.88, props.pressed), 3)})`,
+  // 按下时的缩放必须以尖端为原点，默认的 50% 50% 会把尖端一起挪走
+  transformOrigin: `${round(TIP_X, 3)}rem ${round(TIP_Y, 3)}rem`,
 }))
 
 const rippleStyle = computed(() => {
@@ -41,14 +55,14 @@ const rippleStyle = computed(() => {
 
 <template>
   <div class="scroll-driven pointer-events-none absolute z-50" :style="style">
-    <!-- 点击涟漪 -->
+    <!-- 点击涟漪：以箭头尖端为圆心，也就是「点在哪儿」的那个点 -->
     <div
       v-if="ripple > 0 && ripple < 1"
       class="absolute rounded-full border border-solid"
       :style="{
         ...rippleStyle,
-        left: '0.1rem',
-        top: '0.1rem',
+        left: `${TIP_X}rem`,
+        top: `${TIP_Y}rem`,
         transform: 'translate(-50%, -50%)',
         borderColor: 'var(--color-brand)',
       }"

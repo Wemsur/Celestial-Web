@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import Cursor from '@/components/launcher/Cursor.vue'
 import LauncherIcon from '@/components/launcher/LauncherIcon.vue'
@@ -77,8 +77,26 @@ function measure() {
 onMounted(() => {
   measure()
   window.addEventListener('resize', measure, { passive: true })
+  // onMounted 那一次未必是最终布局：图标 SVG、Steve 头像、以及本机装了 Inter
+  // 时的字体替换都可能在挂载之后才让盒子改尺寸。锚点一旦量错就永远错下去，
+  // 光标会一直停在按钮旁边而不是按钮上，所以这里补两道网。
+  document.fonts?.ready.then(measure).catch(() => {})
 })
 onBeforeUnmount(() => window.removeEventListener('resize', measure))
+
+/**
+ * 第二道网：光标要用到锚点的那一段开始之前，重测一次。
+ *
+ * 只在进入这段区间的那一帧触发（布尔值变化才回调），所以不会每帧都强制布局；
+ * 而它能兜住 resize 与 fonts.ready 都盖不到的情况 ——
+ * 比如版式在宽窄之间切换后 rem 变了、或者上游卡片里的图片刚解码完。
+ */
+watch(
+  () => props.p > 0.1 && props.p < 0.8,
+  (active) => {
+    if (active) measure()
+  },
+)
 
 /* ── 时间线 ───────────────────────────────────────────────────────────── */
 

@@ -91,7 +91,7 @@ DNS 侧子域名 `CNAME` 指向 `<分支>.<仓库>.<用户名>.pages.gay`；根�
 
 | 文件 | 内容 |
 | --- | --- |
-| [docs/DESIGN.md](docs/DESIGN.md) | 滚动引擎、缩放体系、两套版式、组件职责、复刻件规范、下载与系统识别 |
+| [docs/DESIGN.md](docs/DESIGN.md) | 滚动引擎、缩放体系、两套版式、可拖动的展示物、组件职责、复刻件规范、下载与系统识别 |
 | [docs/CONTENT.md](docs/CONTENT.md) | 12 节的宣传点 → 内容/元素映射，逐节时间轴，窄版逐节构图，站点外壳 |
 | [docs/ASSETS.md](docs/ASSETS.md) | 素材替换清单（截图、背景图、迁移视频） |
 
@@ -108,10 +108,13 @@ DNS 侧子域名 `CNAME` 指向 `<分支>.<仓库>.<用户名>.pages.gay`；根�
 
 - 启动器项目 `../CelestialLauncher` **只读**：本站只从中读取代码与复制素材，从不写入。
 - 站内所有「启动器 UI 复刻件」不可点击（`.replica` 强制 `pointer-events: none`）。
-  唯一可点击的是顶栏、右侧章节轴，以及最后一屏的下载 / GitHub / Bilibili / Modrinth 真实链接。
+  可点击的只有顶栏、右侧章节轴，以及最后一屏的下载 / GitHub / Bilibili / Modrinth 真实链接。
+- 有三个展示物**可以用手拖**：无广告的对比条、自定义背景的滚轮、主题色的色相条。
+  这不是「可点击的复刻件」——拖动改的是**滚动位置**，画面照旧由进度算出来，
+  所以拖动与滚动始终是同一个量。见 [docs/DESIGN.md](docs/DESIGN.md) 的「二之二」。
 - 所有动画量都是滚动位置的纯函数，没有自走的时间线。滚动位置本身做了一层输入平滑
-  （滚轮是跳跃输入，严格对齐会让过渡看不到），细节与例外见
-  [docs/DESIGN.md](docs/DESIGN.md)。
+  （滚轮是跳跃输入，严格对齐会让过渡看不到），视频播放头再做一层同参数的追赶，
+  细节与例外见 [docs/DESIGN.md](docs/DESIGN.md)。
 
 ## 第三方声明
 

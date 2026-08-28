@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
-import { clamp01, round, smooth } from '@/lib/ease'
+import { clamp01, round, smooth, unsmooth } from '@/lib/ease'
+import { useProgressDrag } from '@/composables/useProgressDrag'
 
 /**
  * 左右分割对比
@@ -9,6 +10,10 @@ import { clamp01, round, smooth } from '@/lib/ease'
  * 同一个视窗里叠两张图：底层是右侧的对照（Modrinth App，带广告位），
  * 上层是 Celestial Launcher（无广告），按分割线位置从左侧裁切显示。
  * 分割线位置 = 滚动进度，向下滚动它就从左扫到右。
+ *
+ * 这条分割线**也可以直接用手拖**。拖动不另开一套状态：它反解下面那条
+ * 位置公式，算出对应的进度，再把页面滚到那儿去（见 `useProgressDrag`）。
+ * 所以拖完松手接着滚滚轮，分割线从手指离开的地方继续走。
  */
 const props = withDefaults(
   defineProps<{
@@ -60,12 +65,32 @@ const size = computed(() =>
     ? { knob: 1.5, icon: 0.75, badge: 'px-2 py-0.5 text-[0.625rem]', inset: 'left-2 top-2', insetR: 'right-2 top-2' }
     : { knob: 2.25, icon: 1.125, badge: 'px-3 py-1 text-sm', inset: 'left-4 top-4', insetR: 'right-4 top-4' },
 )
+
+/**
+ * 拖动 → 进度。
+ *
+ * 位置式映射：手指落在图上哪个横向比例，分割线就去那儿 ——
+ * 不必先精确抓住那条 2px 的线，整张图都是把手。
+ * 反解顺序与 `x` 完全相反：百分比 → 去掉两端留白 → 反解 smoothstep → 回到 p。
+ */
+const root = ref<HTMLElement | null>(null)
+const { dragging } = useProgressDrag(root, {
+  progress: () => props.p,
+  toProgress: (f) => {
+    const t = unsmooth(clamp01((f.fx * 100 - 2) / 96))
+    return props.from + t * (props.to - props.from)
+  },
+})
 </script>
 
 <template>
   <div
-    class="scroll-driven pointer-events-none relative select-none overflow-hidden rounded-2xl border border-solid border-surface-5 bg-surface-2"
-    style="box-shadow: 0 2rem 4rem rgb(0 0 0 / 0.5)"
+    ref="root"
+    class="scroll-driven relative select-none overflow-hidden rounded-2xl border border-solid border-surface-5 bg-surface-2"
+    :style="{
+      boxShadow: '0 2rem 4rem rgb(0 0 0 / 0.5)',
+      cursor: dragging ? 'grabbing' : 'ew-resize',
+    }"
   >
     <!-- 底层：有广告的对照 -->
     <img :src="right" alt="" class="block h-auto w-full" draggable="false" />

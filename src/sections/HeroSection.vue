@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Stage from '@/components/Stage.vue'
 import Tilt from '@/components/Tilt.vue'
+import Wordmark from '@/components/Wordmark.vue'
 import heroImage from '@/assets/images/hero.webp'
 import { mix, phase, round, smooth } from '@/lib/ease'
 import { narrow } from '@/lib/viewport'
@@ -37,12 +38,8 @@ const flipP = (p: number) => phase(p, 0, IMAGE_GONE)
          比一屏的 24rem 略宽，左右各溢出一点，仍然是「继续往下还有内容」的暗示，
          只不过竖屏里这个暗示落在左右而不是底边。 -->
     <div v-if="narrow" class="absolute inset-0 flex flex-col items-center justify-center">
-      <h1
-        class="scroll-driven m-0 text-center font-semibold text-contrast"
-        style="font-size: 2.5rem; line-height: 1.08; letter-spacing: -0.03em"
-        :style="titleStyle(p)"
-      >
-        Celestial Launcher
+      <h1 class="scroll-driven m-0 text-contrast" :style="titleStyle(p)">
+        <Wordmark :width="21" />
       </h1>
 
       <div class="scroll-driven mt-9" :style="imageStyle(p)">
@@ -64,13 +61,10 @@ const flipP = (p: number) => phase(p, 0, IMAGE_GONE)
 
     <!-- ── 宽版 ───────────────────────────────────────────────────────── -->
     <div v-else class="absolute inset-0 flex flex-col items-center" style="padding-top: 9rem">
-      <!-- 产品名 -->
-      <h1
-        class="scroll-driven m-0 text-center font-semibold text-contrast"
-        style="font-size: 5.5rem; line-height: 1; letter-spacing: -0.03em"
-        :style="titleStyle(p)"
-      >
-        Celestial Launcher
+      <!-- 产品名：花体字标。是 SVG 轮廓而不是活字体，理由见 Wordmark.vue。
+           `<h1>` 留着（`aria-label` 在 svg 上），所以文档结构与可读文本都还在。 -->
+      <h1 class="scroll-driven m-0 text-contrast" :style="titleStyle(p)">
+        <Wordmark :width="46" />
       </h1>
 
       <!-- 主图：底部刻意出画，制造「继续往下还有内容」的纵深。

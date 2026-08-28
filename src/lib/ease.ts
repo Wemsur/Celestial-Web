@@ -33,6 +33,21 @@ export function smooth(t: number): number {
   return x * x * (3 - 2 * x)
 }
 
+/**
+ * smooth 的反函数。
+ *
+ * 拖动这类「直接操作」给出的是**结果**（分割线在 43%、滑块在 210°），
+ * 要把它换回滚动进度就得反解一次缓动曲线，否则手指按在 43% 处、
+ * 松手后画面跳到别处 —— 拖动与滚动就不是同一个量了。
+ *
+ * smoothstep 是 y = x²(3-2x)，在 [0,1] 上单调，有闭式反函数：
+ *   x = 1/2 - sin(asin(1 - 2y) / 3)
+ */
+export function unsmooth(y: number): number {
+  const v = clamp01(y)
+  return 0.5 - Math.sin(Math.asin(1 - 2 * v) / 3)
+}
+
 /** 先缓入再缓出的对称曲线，常用于「浮现 → 停留 → 浮走」的整体不透明度。 */
 export function easeOut(t: number): number {
   const x = clamp01(t)

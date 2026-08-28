@@ -54,11 +54,35 @@ const HALF_LIFE = 120
 /** 距离小于这个像素数就直接归位并停帧，免得永远差一点点、rAF 停不下来。 */
 const SNAP_EPSILON = 0.4
 
+/**
+ * 对外公开的半衰期，以及这条追赶公式本身。
+ *
+ * 除了滚动位置，还有别的量需要「追赶目标而不是瞬移过去」——
+ * 目前是 `ScrubVideo` 的播放头（见 docs/DESIGN.md「七、追赶式擦洗」）。
+ * 把公式放在这里导出，而不是在各处各写一遍，
+ * 是为了保证它们的黏滞手感与滚动本身**逐字相同**：
+ * 改 HALF_LIFE 这一个数，全站的追赶感一起变。
+ */
+export const SMOOTH_HALF_LIFE = HALF_LIFE
+
+/**
+ * 指数衰减追赶：dt 毫秒后，current 与 target 的剩余距离为 2^(-dt/halfLife)。
+ * 纯函数，不含任何全局状态。
+ */
+export function chase(current: number, target: number, dt: number, halfLife = HALF_LIFE): number {
+  return current + (target - current) * (1 - Math.pow(2, -dt / halfLife))
+}
+
 /** 无障碍：用户要求减少动效时不做平滑，直接对齐真实滚动位置。 */
 const reduceMotion =
   typeof window !== 'undefined' && window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null
+
+/** 用户是否要求减少动效。追赶类的效果都要读它一次。 */
+export function prefersReducedMotion(): boolean {
+  return reduceMotion?.matches === true
+}
 
 let smoothY = 0
 let lastTime = 0
@@ -98,7 +122,7 @@ function advance(now: number): boolean {
   }
 
   // 指数衰减：dt 毫秒后剩余距离为 2^(-dt/HALF_LIFE)
-  smoothY += distance * (1 - Math.pow(2, -dt / HALF_LIFE))
+  smoothY = chase(smoothY, target, dt)
   return true
 }
 
@@ -195,6 +219,32 @@ export function refreshProgress(): void {
   snap()
   for (const entry of entries) entry.last = Number.NaN
   schedule()
+}
+
+/**
+ * 反向操作：把某个 section 的进度**直接设成** p。
+ *
+ * 站内有三个展示物可以用手拖（对比条、背景滚轮、色相条）。它们不是
+ * 「另一套动画」—— 拖动只是换了个方式改滚动位置，改完之后一切照旧由
+ * 进度算出来。所以这里做的事就是解 measure() 里那条公式的逆：
+ *
+ *   p = (y - sectionTop) / (offsetHeight - viewportHeight)
+ *   ⇒ y = sectionTop + p × (offsetHeight - viewportHeight)
+ *
+ * 然后 `scrollTo` 过去、`refreshProgress()` 立刻对齐。
+ * **拖动不走输入平滑**：手指按在 43% 的位置上，画面就该在 43%，
+ * 落后半拍会让人觉得元素粘手。这与 resize 直接 snap() 是同一个理由 ——
+ * 平滑是为了补偿滚轮的跳跃输入，而拖动本来就是连续输入。
+ *
+ * @param el section 元素（`Stage` 的根，也就是 observeProgress 观察的那个）
+ */
+export function seekProgress(el: HTMLElement, p: number): void {
+  const range = el.offsetHeight - window.innerHeight
+  if (range <= 0) return
+  const sectionTop = el.getBoundingClientRect().top + window.scrollY
+  const y = sectionTop + clamp01(p) * range
+  window.scrollTo(0, Math.round(y))
+  refreshProgress()
 }
 
 /**

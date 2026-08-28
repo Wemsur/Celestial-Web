@@ -51,7 +51,9 @@
 改用局部 `fade(p, start, end, distance)`，只做淡出。因为绕开了 `Reveal`，
 `TIGHTEN` 也管不到它，淡出点是手动往后推的。
 
-- 标题 `Celestial Launcher` 5.5rem 居中，`padding-top: 9rem`，`0.52 → 0.80` 淡出上浮
+- 标题 `Celestial Launcher` 5.5rem 居中，`padding-top: 9rem`，`0.52 → 0.80` 淡出上浮。
+  字体是花体 Old English Text MT（`font-wordmark`），**全站只有这一行用它**，
+  授权与回退见 [docs/ASSETS.md](ASSETS.md) 的「字体」一节。
 - 主图 68rem 宽居中于标题下方，`0.68 → 0.96` 淡出，
   `Tilt x=6 xTo=90 perspective=72 origin="50% 0%"`，喂进去的进度是 `phase(p, 0, 0.96)` ——
   绕顶边**向上翻**（`rotateX` 单调增大，等于从右侧视角看的顺时针旋转），
@@ -83,9 +85,13 @@
 像被慢慢转正对着人，滚动停下角度也停下。
 
 `ScrubVideo` 的行为：`muted playsinline preload="auto" disablepictureinpicture tabindex="-1"`，
-**没有 `controls`，永不调用 `play()`**，只在 `p` 变化时 `seek`：
-`currentTime = min(t * duration, duration - 0.05)`，delta 小于 0.012s 则跳过。
+**没有 `controls`，永不调用 `play()`**，只把播放头往 `p` 对应的时刻上赶。
 `t` 由 `from=0.16 → to=0.86` 映射。视频缺失或解码失败时自动回退到 `poster` 静态图。
+
+播放头是**追赶**目标时刻的，不是直接跳过去 —— 与滚动位置平滑同一条公式、
+同一个半衰期（120ms），收敛到 0.008s 内就停帧。理由是解码器只能落到关键帧附近，
+硬 seek 会「咔」地换一帧，而旁边的图片和倾斜在连续地走。见
+[docs/DESIGN.md](DESIGN.md) 的「二之三、追赶式擦洗」。
 
 ### 4. FolderTruthSection — 文件夹即真相
 
@@ -130,6 +136,10 @@ drivenHue(p) = hueOf(p) % 360                              ← 驱动全站
 滑块在 `-14rem / 38rem`，`scale(2.6) origin: 0% 50%`，低色相那一端被裁在左边缘外，
 所以文字挪到右缘和它对开，两者不抢位置。滑块拇指始终留在画面内。
 
+**色相条可以直接拖**（这是唯一开了口子的复刻件）。轨道最左侧 10.6%（色相 0→38）
+拖不到 —— 这一节从启动器默认的 38 起步，那段没有对应的进度。
+拖动改的是滚动位置，见 [docs/DESIGN.md](DESIGN.md) 的「二之二」。
+
 ### 6. BackgroundSection — 自定义背景
 
 `hueOf(p) = mix(0, 38, smooth(phase(p, 0.04, 0.4)))`，`<HueDriver :active="p > 0">`。
@@ -163,6 +173,10 @@ zIndex  = 200 - round(|d|·10)
 - 阴影多一层无偏移的 `0 0 2.75rem rgb(0 0 0 / 0.5)`，靠前那张因此把后一张压暗一圈，
   接触处从平口对接变成有前后关系的叠压。
 
+**滚轮可以左右划。** 用的是位移式映射：手指横向走过一张的间距（`sin(29°)×42 ≈ 20.4rem`）
+就翻过一张，而不是「按到哪张跳到哪张」—— 圆弧上的图不是线性刻度，
+按位置映射会让指下那张跟着手指变形。见 [docs/DESIGN.md](DESIGN.md) 的「二之二」。
+
 ### 7. OfflineLoginSection — 离线登录
 
 文案在 `2rem / 15rem`（measure 26）。Demo 在 `31rem / 7rem`，
@@ -174,7 +188,7 @@ zIndex  = 200 - round(|d|·10)
 
 | 区间 | 动作 |
 | --- | --- |
-| 0.16 → 0.30 | 光标移向「离线登录」 |
+| 0.16 → 0.30 | 光标移向「离线登录」（光标的热点是箭头**尖端**） |
 | 0.30 → 0.34 | 按下 |
 | 0.33 → 0.42 | Modal 入场（同时 Accounts card `brightness` 压到 0.45） |
 | 0.44 → 0.62 | 逐字输入 `Celestial` |
@@ -199,6 +213,9 @@ zIndex  = 200 - round(|d|·10)
 分割线位置 `x = 2 + smooth(clamp01((p-0.2)/(0.84-0.2))) * 96` （百分比），
 即随滚动**从左移向右**；分割线右侧露出的是 Modrinth，左侧是 Celestial。
 两角的标签胶囊随分割线位置淡入淡出。
+
+**分割线可以直接拖**，把手是**整张图**（不必精确抓那条 2px 的线）：
+落点的横向比例反解成进度。见 [docs/DESIGN.md](DESIGN.md) 的「二之二」。
 
 ### 10. AutoUpdateSection — 自动更新
 
@@ -251,7 +268,7 @@ zIndex  = 200 - round(|d|·10)
 
 | # | 节 | 排布 | 展示物尺寸 | 实测高度 |
 | --- | --- | --- | --- | --- |
-| 1 | Hero | 专用分支（无 `Copy`）：标题 2.5rem 居中 + 大图 | 图 26rem，左右各微微出画 | 19.6rem |
+| 1 | Hero | 专用分支（无 `Copy`）：字标 2.5rem 居中 + 大图 | 图 26rem，左右各微微出画 | 19.8rem |
 | 2 | Libraries | `MobileStack` + `bleed` | NavTabs 原生尺寸（约 30rem）左对齐，向右出画 | 20.1rem |
 | 3 | Migration | `MobileStack` + `bleed` | 视频 27rem，略微出画 | 30.5rem |
 | 4 | FolderTruth | 专用分支：上块「文案 → 复制动画」同位交接（高度写死 21rem），下块叠图 | 复制动画 `scale 0.85`，图 26rem | 38.6rem |

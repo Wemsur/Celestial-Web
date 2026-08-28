@@ -77,9 +77,10 @@ smoothY += (scrollY - smoothY) * (1 - 2 ** (-dt / HALF_LIFE))
 外壳组件把进度写成 `smoothY / viewportHeight` 的比例，
 这样「滚过第一屏的多少才触发」与窗口尺寸无关。
 
-站内基于时间的东西只有三处，都是界面反馈而不是内容动画：
-`smoothY` 的输入平滑、`ScrollHint` 箭头的浮动（`@keyframes nudge`）、
-以及 `SectionRail` 横杠与章节名的悬浮过渡。三者都在
+站内基于时间的东西只有四处，都是输入/输出侧的滤波或界面反馈，而不是内容动画：
+`smoothY` 的输入平滑、`ScrubVideo` 播放头的追赶（见「二之三」）、
+`ScrollHint` 箭头的浮动（`@keyframes nudge`）、
+以及 `SectionRail` 横杠与章节名的悬浮过渡。四者都在
 `prefers-reduced-motion: reduce` 下关闭，后两者都在 `<main>` 之外，
 不与 `.scroll-driven` 的禁令冲突。
 
@@ -268,7 +269,131 @@ outStart = outEnd - (outEnd - outStart) * TIGHTEN
 
 另外，所有 section 的 `:length` 也整体乘了 2（合计 6660vh），见 `docs/CONTENT.md`。
 
-缓动函数集中在 [src/lib/ease.ts](../src/lib/ease.ts)：`clamp01 / phase / smooth / mix / window01 / floatY / round`。
+缓动函数集中在 [src/lib/ease.ts](../src/lib/ease.ts)：`clamp01 / phase / smooth / unsmooth / mix / window01 / floatY / round`。
+
+---
+
+## 二之二、可拖动的展示物
+
+三个展示物可以直接用手拖：**无广告的对比条**、**自定义背景的滚轮**、**主题色的色相条**。
+
+### 拖动没有绕开「一切都是滚动的函数」
+
+关键在于拖动**不驱动动画**，它只改滚动位置：
+
+```
+手指位置 → 反解该节的位置公式 → 得到进度 p → scrollTo(该节 p 处) → 照旧由 p 算画面
+```
+
+所以拖完松手、接着滚滚轮，元素从手指离开的地方继续走；右侧章节轴上的进度条
+也跟着一起动 —— 拖动与滚动始终是同一个量，不存在两套状态需要对齐。
+
+反解那一步需要缓动曲线的反函数，`ease.ts` 里的 `unsmooth`：
+
+```
+smoothstep  y = x²(3-2x)   在 [0,1] 单调，闭式反函数
+反函数      x = 1/2 - sin(asin(1 - 2y) / 3)
+```
+
+少了这一步，手指按在 43% 处、松手后画面会跳到别处 —— 那就不是同一个量了。
+
+### 具体实现
+
+| 件 | 文件 | 作用 |
+| --- | --- | --- |
+| 反解公式 | `lib/ease.ts` `unsmooth` | smoothstep 的反函数 |
+| 反向驱动 | `lib/scroll.ts` `seekProgress(el, p)` | 解 `measure()` 那条进度公式的逆，`scrollTo` 过去再 `refreshProgress()` |
+| 指针管线 | `composables/useProgressDrag.ts` | `setPointerCapture`、归一化坐标、`touch-action` |
+
+`useProgressDrag` 用 `el.closest('[data-stage]')` 现场找所属的 section ——
+`Stage` 的根 `<section>` 带 `data-stage` 标记，也正是 `observeProgress` 观察的那个元素。
+**不用 provide / inject**：可拖动的组件写在作用域插槽里，注入链未必如直觉那样穿过 `Stage`；
+DOM 上的父子关系是确定的。
+
+**为什么是标记而不是 `closest('section')`。** 复刻件自身可能就是 `<section>` ——
+`HueSlider` 照抄了启动器的标签，于是 `closest('section')` 会先匹配到复刻件自己，
+`seekProgress` 拿它的 `offsetHeight` 减视口高算出负行程，撞上 `if (range <= 0) return`，
+**静静地什么都不做**。对比条与滚轮中间没有 `<section>`，所以当初只有色相条拖不动。
+标记把「哪个元素是一节」这件事写成显式约定，不再依赖标签名的巧合。
+
+两条刻意的选择：
+
+- **拖动不走 `smoothY` 输入平滑，直接 `snap()`。** 手指按在 43% 的位置上，
+  画面就该在 43%，落后半拍会让人觉得元素粘手。平滑是为了补偿滚轮的跳跃输入，
+  拖动本来就是连续输入 —— 这与 `resize` 直接 `snap()` 是同一个理由。
+- **`touch-action: pan-y`。** 横向手势被元素接走，竖着滑仍然翻页。
+  否则手指落在对比条上就再也滚不动了。
+
+### 三处各自的映射
+
+| 展示物 | 映射方式 | 公式 |
+| --- | --- | --- |
+| `SplitCompare` | 位置式 | `t = unsmooth((fx·100 - 2) / 96)`，`p = from + t·(to - from)` |
+| `BackgroundWheel` | 位移式 | 相邻两张的屏幕间距 `sin(step)·radius` rem，`Δindex = -dx / 间距` |
+| `HueSlider` | 位置式（去掉 thumb 死区） | `f = (fx - inset/2) / (1 - inset)`，`inset = 18px / offsetWidth` |
+
+**为什么滚轮用位移式而不是位置式。** 圆弧上的图不是一条线性刻度，
+「按到哪张就跳到哪张」会让指下的那张图跟着手指一起变形、往后退，很怪。
+改成「手指横向走过一张的间距就翻过一张」，指下的画面跟着手走。
+（验算：`step=29° radius=42rem` 时一张的间距是 `sin29°×42 ≈ 20.4rem`，
+横拖这么远正好换一张。）
+
+对比条与色相条反过来 —— 它们本来就是一条线性刻度，位置式才符合直觉。
+对比条的把手是**整张图**，不必先精确抓住那条 2px 的线。
+
+**色相条最左侧 10.6% 拖不到。** 这一节的色相从启动器默认的 38 起步（`38/360 = 10.6%`），
+那段区间没有对应的进度，拖过去一律停在本节起点。滚动时同样不会出现那一段，
+所以这不是缺陷。
+
+### 与「复刻件不可点击」的关系
+
+色相条是复刻件（`.replica`），其余两个不是。`main.css` 因此开了一个窄口子：
+
+```css
+.replica .replica-drag { pointer-events: auto !important; cursor: ew-resize !important; }
+```
+
+两个类名的特异性高于 `.replica *`，所以在同为 `!important` 的声明里胜出。
+
+**只放开这一层，不放开后代。** 没有 `.replica-drag *` 那条 —— 里面那个
+`<input type="range">` 必须继续吃 `.replica *` 的 `pointer-events: none`，
+否则浏览器会把它当真滑块自己拖起来（`readonly` 对 `range` 是无效的），
+和 `useProgressDrag` 抢同一个手势。拦掉之后指针直接落在轨道容器上，只有一个处理者。
+
+这没有把复刻件变成真控件：那个 `<input type="range">` 仍然是 `readonly`、
+仍然只由 `hue` prop 决定，拖动改的是**滚动位置**而不是控件的值。
+点它不会有任何界面反应 —— 能拖的是页面，不是滑块。
+
+---
+
+## 二之三、追赶式擦洗（视频）
+
+`ScrubVideo` 的播放头不再直接赋成进度对应的时刻，而是**追赶**它。
+
+原因是视频与别的元素不是一回事：其余元素每帧都能画出任意中间态，
+而解码器只能落到关键帧附近，一次跳跃式的 seek 看起来就是「咔」地换了一帧，
+旁边的图片、倾斜、渐显却在连续地走 —— 同一屏里出现两种时间感。
+
+用的是**与滚动位置平滑完全同一条公式、同一个半衰期**：
+
+```ts
+// lib/scroll.ts —— 导出给需要追赶的地方共用，改 HALF_LIFE 一处，全站手感一起变
+export const SMOOTH_HALF_LIFE = 120
+export function chase(current, target, dt, halfLife = HALF_LIFE) {
+  return current + (target - current) * (1 - Math.pow(2, -dt / halfLife))
+}
+```
+
+这是有意加的**第二道**滤波：`p` 本身已经平滑过一次，视频再滤一次，
+于是它的黏滞感与整页一致，而不是比整页更跳。
+
+仍然没有自走的时间线：追赶的目标始终只由 `p` 决定，
+收敛到目标（差值 ≤ 0.008s）就**停止排帧**，静止时零开销；
+`prefers-reduced-motion` 下退回直接对齐。
+
+站内基于时间的东西因此变成四处，都是「输入/输出的滤波或界面反馈」，
+不是内容动画：`smoothY` 的输入平滑、`ScrubVideo` 的播放头追赶、
+`ScrollHint` 箭头的浮动、`SectionRail` 的悬浮过渡。
 
 ---
 
@@ -284,6 +409,9 @@ outStart = outEnd - (outEnd - outStart) * TIGHTEN
 4. **原生 1:1 尺寸构建，再用外层 `transform: scale(N)` 放大**到宣传所需的视觉体量，
    并显式指定 `transform-origin` 来控制它从哪条边出画。
 5. **不可点击**：根节点带 `.replica`，强制 `pointer-events: none` / `user-select: none`。
+   唯一的例外是主题色滑块的轨道，它带 `.replica-drag` 以便用手拖 ——
+   拖的是滚动位置而不是控件的值，那个 `<input>` 仍然 `readonly`，
+   点它不会有任何界面反应。细节见「二之二、可拖动的展示物」。
 6. **对辅助技术隐藏**：复刻件根节点带 `aria-hidden="true"`。
    它们是「界面示意图」，语义由旁边的正文承担；
    否则屏幕阅读器会把假的账号列表、假的通知、假的滑块当成真控件念出来。
@@ -305,6 +433,19 @@ outStart = outEnd - (outEnd - outStart) * TIGHTEN
 复刻件外层套了 `scale()` / `rotateY()`，`getBoundingClientRect()` 返回的是**变换后**的坐标，
 而动画里的光标位置是**未变换的局部 rem**。所以 `OfflineLoginDemo` 里的 `centerOf()`
 用 `offsetLeft` / `offsetTop` / `offsetParent` 逐层累加，只依赖布局、不受变换影响。
+
+还有两个坑，都表现为「光标停在按钮旁边而不是按钮上」：
+
+- **光标的热点是箭头尖端，不是它的盒子左上角。** `Cursor.vue` 的 SVG 是 1.5rem 见方、
+  viewBox 24 单位，path 起点（尖端）在 `(5, 2.5)`，也就是盒子内 `(0.3125rem, 0.15625rem)` 处。
+  按盒子左上角对位会让整个箭头往右下偏那么多 —— 在放大 1.3~2.6 倍的复刻件上肉眼可见。
+  现在 `x` / `y` 指的是尖端，`transform-origin` 也设到尖端（否则按下时的 `scale(0.88)`
+  会把尖端一起挪走），点击涟漪同样以尖端为圆心。
+- **锚点只量一次会永远错下去。** `onMounted` 那一刻未必是最终布局：图标 SVG、
+  Steve 头像、本机装了 Inter 时的字体替换都可能在挂载之后才改盒子尺寸。
+  现在 `measure()` 有三个触发点：`resize`、`document.fonts.ready`、
+  以及「进度进入 `0.1 → 0.8` 这段」的那一帧（只在布尔值翻转时触发，不会每帧强制布局）。
+  第三个能兜住前两个盖不到的情况，比如版式在宽窄之间切换后 rem 变了。
 
 ---
 

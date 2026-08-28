@@ -6,7 +6,7 @@ import Reveal from '@/components/Reveal.vue'
 import Stage from '@/components/Stage.vue'
 import Tilt from '@/components/Tilt.vue'
 import HueSlider from '@/components/launcher/HueSlider.vue'
-import { mix, phase, round, smooth } from '@/lib/ease'
+import { clamp01, mix, phase, round, smooth, unsmooth } from '@/lib/ease'
 import { DEFAULT_BRAND_HUE } from '@/lib/theme'
 import { narrow } from '@/lib/viewport'
 
@@ -30,12 +30,29 @@ import { narrow } from '@/lib/viewport'
  */
 const HUE_FROM = DEFAULT_BRAND_HUE
 const HUE_TO = 360
+/** 色相走完这一段进度就到头 */
+const HUE_IN = 0.12
+const HUE_OUT = 0.9
 
 /** 滑块显示用：单调升到 360 就停住。 */
-const hueOf = (p: number) => round(mix(HUE_FROM, HUE_TO, smooth(phase(p, 0.12, 0.9))), 2)
+const hueOf = (p: number) => round(mix(HUE_FROM, HUE_TO, smooth(phase(p, HUE_IN, HUE_OUT))), 2)
 
 /** 驱动全站用：到了最右端（正好 360）换成等价的 0。取模只在端点上生效。 */
 const drivenHue = (p: number) => hueOf(p) % 360
+
+/**
+ * 反解：把「滑块被拖到轨道的 f 处」换回滚动进度。
+ *
+ * 与 `hueOf` 逐步相反：轨道比例 → 色相 → 去掉起点偏移 → 反解 smoothstep → 回到 p。
+ * 拖到 38 以下（轨道最左侧那 10.6%）是**到不了的位置** —— 这一节的色相
+ * 从启动器默认的 38 起步，没有对应的进度，所以那一段一律停在本节起点。
+ * 这不是缺陷：那段区间在滚动时也同样不会出现。
+ */
+function progressOfFraction(f: number): number {
+  const hue = clamp01(f) * 360
+  const t = unsmooth(clamp01((hue - HUE_FROM) / (HUE_TO - HUE_FROM)))
+  return HUE_IN + t * (HUE_OUT - HUE_IN)
+}
 </script>
 
 <template>
@@ -61,7 +78,7 @@ const drivenHue = (p: number) => hueOf(p) % 360
     >
       <Tilt :p="p" :y="-5" :x="4" :drift="0.8" origin="50% 50%">
         <div style="transform: scale(0.68); transform-origin: 50% 50%">
-          <HueSlider :hue="hueOf(p)" />
+          <HueSlider :hue="hueOf(p)" :p="p" :to-progress="progressOfFraction" />
         </div>
       </Tilt>
     </MobileStack>
@@ -87,7 +104,7 @@ const drivenHue = (p: number) => hueOf(p) % 360
         <Reveal :p="p" :in-end="0.14" :out-start="0.9" :distance="1.2">
           <Tilt :p="p" :y="-5" :x="4" :drift="0.8" origin="0% 50%">
             <div style="transform: scale(2.6); transform-origin: 0% 50%">
-              <HueSlider :hue="hueOf(p)" />
+              <HueSlider :hue="hueOf(p)" :p="p" :to-progress="progressOfFraction" />
             </div>
           </Tilt>
         </Reveal>
