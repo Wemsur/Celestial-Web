@@ -40,9 +40,9 @@ const mobileShots = [
       <div class="w-full" style="max-width: 30rem; padding-left: 1.5rem; padding-right: 1.5rem">
         <Reveal :p="p" :in-end="0.12" :out-start="0.9">
           <Copy
-            eyebrow="完整中文"
+            eyebrow="完整汉化"
             title="每一处文案都说中文"
-            body="不是机翻的半成品。设置项、错误提示、模组元数据、下载进度、日志面板逐条对照上游词条翻译，并随版本持续跟进。"
+            body="不是机翻的半成品。设置项、主界面、日志面板逐条翻译，并随版本持续跟进。"
             note="界面语言仍然可以随时切回英文等原生语言。"
           />
         </Reveal>
@@ -77,9 +77,9 @@ const mobileShots = [
       <div class="absolute" style="left: 3rem; top: 19rem">
         <Reveal :p="p" :in-end="0.12" :out-start="0.9">
           <Copy
-            eyebrow="完整中文"
+            eyebrow="完整汉化"
             title="每一处文案都说中文"
-            body="不是机翻的半成品。设置项、错误提示、模组元数据、下载进度、日志面板逐条对照上游词条翻译，并随版本持续跟进。"
+            body="不是机翻的半成品。设置项、主界面、日志面板逐条翻译，并随版本持续跟进。"
             note="界面语言仍然可以随时切回英文等原生语言。"
             :measure="28"
           />

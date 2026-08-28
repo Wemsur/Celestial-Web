@@ -2,12 +2,13 @@
 import Stage from '@/components/Stage.vue'
 import Tilt from '@/components/Tilt.vue'
 import Wordmark from '@/components/Wordmark.vue'
+import DownloadButton from '@/components/DownloadButton.vue'
 import heroImage from '@/assets/images/hero.webp'
 import { mix, phase, round, smooth } from '@/lib/ease'
 import { narrow } from '@/lib/viewport'
 
 /**
- * 首屏：只有产品名与一张大图。
+ * 首屏：产品名、一张大图，加一个下载按钮。
  *
  * 首屏在 p=0 时必须已经完全可见（不能先渐显），
  * 因此这里不用 Reveal，而是自己写「1 → 渐隐」的曲线。
@@ -24,6 +25,10 @@ function fade(p: number, start: number, end: number, distance: number) {
  *  宽版那几 rem 的上浮在这里会显得整块内容窜出去。 */
 const titleStyle = (p: number) => fade(p, 0.52, 0.8, narrow.value ? 1.8 : 3.2)
 const imageStyle = (p: number) => fade(p, 0.68, 0.96, narrow.value ? 2.4 : 4.5)
+
+/** 按钮的淡出窗口卡在标题和图之间：先名字走、再按钮走、最后图翻走。
+ *  按钮不能留到最后 —— 画面上只剩一个孤零零的按钮会很奇怪。 */
+const ctaStyle = (p: number) => fade(p, 0.56, 0.84, narrow.value ? 2.1 : 3.8)
 
 /** 主图翻转到 90°（完全侧过去、看不见了）的那一刻，正好也是淡出结束的 0.96。
  *  所以喂给 Tilt 的进度按 0→0.96 归一化，而不是直接用 p。 */
@@ -57,6 +62,11 @@ const flipP = (p: number) => phase(p, 0, IMAGE_GONE)
           </div>
         </Tilt>
       </div>
+
+      <!-- 下载按钮：窄版跟在图后面走正常流，一屏还有余量（整组约 25rem / 42rem 预算） -->
+      <div class="scroll-driven mt-8" :style="ctaStyle(p)">
+        <DownloadButton elevated />
+      </div>
     </div>
 
     <!-- ── 宽版 ───────────────────────────────────────────────────────── -->
@@ -87,6 +97,16 @@ const flipP = (p: number) => phase(p, 0, IMAGE_GONE)
             <img :src="heroImage" alt="Celestial Launcher 主界面" class="block h-auto w-full" draggable="false" />
           </div>
         </Tilt>
+      </div>
+
+      <!-- 下载按钮：浮在主图上、画面纵向 73% 处（41 / 56.25rem）。
+           绝对定位而不是跟在图后面 —— 图是刻意出画的，正常流里的下一个兄弟会掉到屏幕外。
+           外层只负责水平居中，淡出的 translate3d 写在内层：两者都是 transform，同一个
+           元素上会互相覆盖。 -->
+      <div class="absolute left-1/2 flex -translate-x-1/2" style="top: 41rem">
+        <div class="scroll-driven" :style="ctaStyle(p)">
+          <DownloadButton elevated />
+        </div>
       </div>
     </div>
   </Stage>

@@ -108,7 +108,8 @@ DNS 侧子域名 `CNAME` 指向 `<分支>.<仓库>.<用户名>.pages.gay`；根�
 
 - 启动器项目 `../CelestialLauncher` **只读**：本站只从中读取代码与复制素材，从不写入。
 - 站内所有「启动器 UI 复刻件」不可点击（`.replica` 强制 `pointer-events: none`）。
-  可点击的只有顶栏、右侧章节轴，以及最后一屏的下载 / GitHub / Bilibili / Modrinth 真实链接。
+  可点击的只有顶栏、右侧章节轴、首屏的下载按钮，以及最后一屏的下载 / GitHub / Bilibili /
+  Modrinth 真实链接。首屏和最后一屏用的是同一个 `DownloadButton` 组件。
 - 有三个展示物**可以用手拖**：无广告的对比条、自定义背景的滚轮、主题色的色相条。
   这不是「可点击的复刻件」——拖动改的是**滚动位置**，画面照旧由进度算出来，
   所以拖动与滚动始终是同一个量。见 [docs/DESIGN.md](docs/DESIGN.md) 的「二之二」。

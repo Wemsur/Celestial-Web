@@ -56,8 +56,8 @@ const hueOf = (p: number) => round(mix(0, DEFAULT_BRAND_HUE, smooth(phase(p, 0.0
       v-if="narrow"
       :p="p"
       eyebrow="自定义背景"
-      title="把启动器换成你自己的画面"
-      body="拖一张图片进设置页就能替换整个应用背景，JPG、PNG、WEBP 都支持。背景和主题色互不干扰，界面层次依然清楚。"
+      title="把启动器定义成你想要的样子"
+      body="拖一张图片进设置页就能替换整个应用背景，JPG、PNG、WEBP 多种格式支持。背景和主题色互不干扰，界面层次依然清楚。"
       note="背景图片保存在本地，不会上传到任何地方。"
       :text-in="0.1"
       :text-out="0.92"
@@ -77,8 +77,8 @@ const hueOf = (p: number) => round(mix(0, DEFAULT_BRAND_HUE, smooth(phase(p, 0.0
         <Reveal :p="p" :in-end="0.1" :out-start="0.92">
           <Copy
             eyebrow="自定义背景"
-            title="把启动器换成你自己的画面"
-            body="拖一张图片进设置页就能替换整个应用背景，JPG、PNG、WEBP 都支持。背景和主题色互不干扰，界面层次依然清楚。"
+            title="把启动器定义成你想要的样子"
+            body="拖一张图片进设置页就能替换整个应用背景，JPG、PNG、WEBP 多种格式支持。背景和主题色互不干扰，界面层次依然清楚。"
             note="背景图片保存在本地，不会上传到任何地方。"
             :measure="30"
           />

@@ -88,11 +88,23 @@ const items = computed(() =>
   })),
 )
 
+/**
+ * 点击的落点：该节 `p = 0.7` 处。
+ *
+ * 落在 `p = 0` 上跳过去看到的是「这一节还没开始」——文案没渐显完、复刻件的动作
+ * 一个都没发生，等于跳到一个空场。0.7 是各节动作基本走完、内容最完整的位置。
+ *
+ * 首屏例外，仍然落在 0：它的 `p = 0` 就是完整的首屏，往后只是淡出。
+ */
+const JUMP_PROGRESS = 0.7
+
 function jumpTo(index: number): void {
   const b = bounds.value[index]
   if (!b) return
-  // 落在该节 spacer 的起点，也就是它 p=0 的位置
-  window.scrollTo({ top: b.top, behavior: 'smooth' })
+  // 与 Stage 的进度公式同源（lib/scroll.ts 的 measure）：行程是 spacer 高度减一屏
+  const range = Math.max(b.height - viewport.value, 0)
+  const p = index === 0 ? 0 : JUMP_PROGRESS
+  window.scrollTo({ top: Math.round(b.top + p * range), behavior: 'smooth' })
 }
 </script>
 

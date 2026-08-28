@@ -15,10 +15,10 @@ import { narrow } from '@/lib/viewport'
  */
 const tabs = [
   { label: '全部实例' },
-  { label: '主线存档', appear: [0.2, 0.36] as [number, number] },
+  { label: '默认库' },
+  { label: '整合包', appear: [0.2, 0.36] as [number, number] },
   { label: '模组开发', appear: [0.34, 0.5] as [number, number] },
-  { label: '联机测试', appear: [0.46, 0.62] as [number, number] },
-  { label: '1.7.10 老版本', appear: [0.56, 0.72] as [number, number] },
+  { label: '联机游玩', appear: [0.50, 0.70] as [number, number] },
 ]
 </script>
 
@@ -33,7 +33,7 @@ const tabs = [
       v-if="narrow"
       :p="p"
       eyebrow="多版本库"
-      title="一个启动器，多个互不打扰的实例库"
+      title="一个启动器，多个独立版本库"
       body="把实例按用途分进不同的版本库：主线存档、模组开发、联机测试各自成栏。顶栏的分类会随版本库增长，切换分类就切换整片实例列表。"
       note="加入版本库只是登记一个已经存在的文件夹 —— 不迁移、不重命名、不移动任何文件。"
       bleed
@@ -53,7 +53,7 @@ const tabs = [
           <Copy
             eyebrow="多版本库"
             title="一个启动器，多个互不打扰的实例库"
-            body="把实例按用途分进不同的版本库：主线存档、模组开发、联机测试各自成栏。顶栏的分类会随版本库增长，切换分类就切换整片实例列表。"
+            body="把实例按用途分进不同的版本库：主要版本、整合包、模组测试各自成栏。顶栏的分类会随版本库增长，切换分类就切换整片实例列表。"
             note="加入版本库只是登记一个已经存在的文件夹 —— 不迁移、不重命名、不移动任何文件。"
             :measure="34"
           />

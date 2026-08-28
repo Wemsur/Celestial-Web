@@ -31,7 +31,7 @@ import { narrow } from '@/lib/viewport'
       eyebrow="兼容 .minecraft"
       title="直接用你现在的 .minecraft"
       body="不需要导出、导入，也不需要重建实例。把已有的 .minecraft 或任意整合包目录交给 Celestial，存档、模组、资源包与配置按原样被识别，路径和文件结构保持不动。"
-      note="这段演示不会自动播放：向下滚动多少，它就播放多少。"
+      note="从任何一个启动器迁移，PCL,HMCL,官方启动器，轻而易举"
       bleed
     >
       <Tilt :p="p" :y="-14" :y-to="-2" :x="7" :x-to="-3" :perspective="30" origin="50% 50%">
@@ -50,7 +50,7 @@ import { narrow } from '@/lib/viewport'
             eyebrow="兼容 .minecraft"
             title="直接用你现在的 .minecraft"
             body="不需要导出、导入，也不需要重建实例。把已有的 .minecraft 或任意整合包目录交给 Celestial，存档、模组、资源包与配置按原样被识别，路径和文件结构保持不动。"
-            note="这段演示不会自动播放：向下滚动多少，它就播放多少。"
+            note="从任何一个启动器迁移，PCL,HMCL,官方启动器，轻而易举"
             :measure="31"
           />
         </Reveal>

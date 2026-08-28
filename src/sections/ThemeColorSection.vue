@@ -69,9 +69,9 @@ function progressOfFraction(f: number): number {
       v-if="narrow"
       :p="p"
       eyebrow="自定义主题色"
-      title="整个界面跟着一条滑块走"
+      title="整个启动器跟着一条滑块走"
       body="主题色不是几块固定色板，而是一整条色相环。选定的色相会渗透进界面的每一层：强调色、按钮、进度条、选中态、卡片底色，全部由同一个变量派生。"
-      note="这一节的色相条正在实时改写本页的主题色 —— 你现在看到的强调色就是它的输出。"
+      note="正如这一节的色相条正在实时改写本页的主题色"
       :visual-in="0.14"
       :gap="3"
       bleed
@@ -90,9 +90,9 @@ function progressOfFraction(f: number): number {
         <Reveal :p="p" :in-end="0.12" :out-start="0.9">
           <Copy
             eyebrow="自定义主题色"
-            title="整个界面跟着一条滑块走"
+            title="整个启动器跟着一条滑块走"
             body="主题色不是几块固定色板，而是一整条色相环。选定的色相会渗透进界面的每一层：强调色、按钮、进度条、选中态、卡片底色，全部由同一个变量派生。"
-            note="这一节的色相条正在实时改写本页的主题色 —— 你现在看到的强调色就是它的输出。"
+            note="正如这一节的色相条正在实时改写本页的主题色"
             align="right"
             :measure="33"
           />
